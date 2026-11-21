@@ -6,7 +6,10 @@ Next.js app:
 - **Public blog** (`/`, `/blog`, `/blog/[slug]`): server-rendered, so posts can be
   found by Google, and every post gets an Open Graph share image.
 - **Admin panel** (`/admin`): only the owner can use it. You can write, edit, publish
-  and delete posts in Markdown.
+  and delete posts in Markdown, and track personal expenses (`/admin/expenses`): a monthly
+  dashboard, expenses with several items, recurring payments, budgets per category,
+  and the categories and products they use. Money is shown in taka and sent to the
+  backend in poisha.
 
 Every page is mobile responsive.
 
@@ -63,12 +66,14 @@ src/
     opengraph-image.tsx, sitemap.ts, robots.ts
   components/
     public/            header, footer, post cards, pagination
-    admin/             shell, login form, blog list, blog editor
+    admin/             shell, login form, blog list, blog editor, expenses/ (dashboard,
+                       expense form, recurring, budget, categories and products)
   lib/
     env.ts             all environment config
     public-api.ts      cached server-side fetches for the public site
     markdown/          safe Markdown renderer and description helper
-    admin/             axios client, auth store, guard helpers, blog API
+    admin/             axios client, auth store, guard helpers, blog API,
+                       expense API, taka and month helpers (Asia/Dhaka)
   proxy.ts             redirects to login when there are no auth cookies
 ```
 
