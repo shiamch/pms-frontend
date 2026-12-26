@@ -30,6 +30,10 @@ const normalize = (values: LessonFormValues) => ({
     content: values.content,
 })
 
+/** True when a lesson has neither text nor a video. */
+export const isBlankLesson = ({ content, youtubeUrl }: LessonFormValues) =>
+    !content.trim() && !youtubeUrl.trim()
+
 /** Request body for creating a lesson. A blank slug lets the backend build one. */
 export const toLessonCreateBody = (values: LessonFormValues): LessonInput => {
     const { slug, ...rest } = normalize(values)

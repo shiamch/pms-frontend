@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError, AxiosHeaders } from 'axios'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,6 +7,7 @@ import { useUnsavedStore } from '@/lib/admin/unsaved-store'
 import type { CourseDetail, OutlineLesson, OutlineSection } from '@/types/course'
 import { AdminProviders } from '../AdminProviders'
 import { CourseEditor } from './CourseEditor'
+import { useDraftStore } from './draft-store'
 
 vi.mock('next/navigation', () => ({
     useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -71,6 +73,14 @@ const httpError = (status: number, msg: string) => {
     })
 }
 
+const deferred = <T,>() => {
+    let resolve: (value: T) => void = () => {}
+    const promise = new Promise<T>((done) => {
+        resolve = done
+    })
+    return { promise, resolve }
+}
+
 const renderEditor = async () => {
     render(
         <AdminProviders>
@@ -91,6 +101,7 @@ const lessonOrder = () =>
 describe('CourseOutline', () => {
     beforeEach(() => {
         vi.resetAllMocks()
+        useDraftStore.setState({ drafts: {} })
         coursesApi.getCourse.mockResolvedValue(course)
     })
 
@@ -242,6 +253,48 @@ describe('CourseOutline', () => {
             ).toBeEnabled(),
         )
         expect(screen.queryByText(/could not be reloaded/)).not.toBeInTheDocument()
+    })
+
+    it('keeps a saved order when an older response arrives later', async () => {
+        const moved = { ...first, lessons: [first.lessons[1], first.lessons[0]] }
+        const older = deferred<CourseDetail>()
+        coursesApi.saveOutline.mockResolvedValue({ ...course, sections: [moved, second] })
+        const client = new QueryClient()
+        render(
+            <AdminProviders>
+                <QueryClientProvider client={client}>
+                    <CourseEditor id={3} />
+                </QueryClientProvider>
+            </AdminProviders>,
+        )
+        await screen.findByText('Install')
+        coursesApi.getCourse.mockReturnValue(older.promise)
+        act(() => {
+            void client.refetchQueries({ queryKey: ['course', 3] })
+        })
+        await click('Move lesson Install down')
+        await waitFor(() => expect(lessonOrder()).toEqual(['Run', 'Install']))
+
+        await act(async () => older.resolve(course))
+        await new Promise((done) => setTimeout(done, 50))
+        expect(lessonOrder()).toEqual(['Run', 'Install'])
+    })
+
+    it('keeps the outline when a details save answers with an older one', async () => {
+        const moved = { ...first, lessons: [first.lessons[1], first.lessons[0]] }
+        const details = deferred<CourseDetail>()
+        coursesApi.updateCourse.mockReturnValue(details.promise)
+        coursesApi.saveOutline.mockResolvedValue({ ...course, sections: [moved, second] })
+        await renderEditor()
+        await userEvent.type(screen.getByLabelText('Title'), ' 2')
+        await click(/save changes/i)
+        await waitFor(() => expect(coursesApi.updateCourse).toHaveBeenCalled())
+        await click('Move lesson Install down')
+        await waitFor(() => expect(lessonOrder()).toEqual(['Run', 'Install']))
+
+        details.resolve({ ...course, title: 'Node basics 2' })
+        expect(await screen.findByText('Course saved')).toBeInTheDocument()
+        expect(lessonOrder()).toEqual(['Run', 'Install'])
     })
 
     it('says a saved change could not be reloaded and locks the outline until it is', async () => {

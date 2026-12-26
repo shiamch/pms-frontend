@@ -5,10 +5,10 @@ import { useQuery } from '@tanstack/react-query'
 import { Alert, Button, Result, Spin } from 'antd'
 import { isAxiosError } from 'axios'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { getCourse, getLesson } from '@/lib/admin/courses-api'
 import { getErrorMessage } from '@/lib/admin/errors'
+import { draftKeys, useHasDraft } from './draft-store'
 import { guardLeave } from './guard-leave'
 import { LessonForm } from './LessonForm'
 
@@ -85,8 +85,7 @@ export const NewLesson = ({
     courseId: number
     sectionId: number
 }) => {
-    // Changes on each fresh visit, but not on back and forward.
-    const { bfcacheId } = useRouter()
+    const unsaved = useHasDraft(draftKeys.newLesson(sectionId))
     const valid = isId(courseId) && isId(sectionId)
     const query = useQuery({
         queryKey: ['course', courseId],
@@ -97,8 +96,10 @@ export const NewLesson = ({
     const notFound = <NotFound title="Section not found" courseId={courseId} />
     const found = query.data?.sections.some((section) => section.id === sectionId)
 
-    if (!valid || isNotFound(query.error)) return notFound
-    if (!found) {
+    if (!valid) return notFound
+    // Unsaved text stays readable even if its section is gone.
+    if (!found && !unsaved) {
+        if (isNotFound(query.error)) return notFound
         // A cached course may not have a newly added section yet.
         if (query.isFetching && !query.isError) return <Loading />
         if (query.isError)
@@ -113,11 +114,7 @@ export const NewLesson = ({
     }
     return (
         <LessonPage heading="New lesson" courseId={courseId}>
-            <LessonForm
-                key={`${bfcacheId}:${courseId}:${sectionId}`}
-                courseId={courseId}
-                sectionId={sectionId}
-            />
+            <LessonForm courseId={courseId} sectionId={sectionId} />
         </LessonPage>
     )
 }
@@ -130,7 +127,7 @@ export const EditLesson = ({
     courseId: number
     lessonId: number
 }) => {
-    const { bfcacheId } = useRouter()
+    const unsaved = useHasDraft(draftKeys.lesson(lessonId))
     const valid = isId(lessonId)
     const query = useQuery({
         queryKey: ['lesson', lessonId],
@@ -140,7 +137,9 @@ export const EditLesson = ({
     })
     const notFound = <NotFound title="Lesson not found" courseId={courseId} />
 
-    if (!valid || isNotFound(query.error)) return notFound
+    if (!valid) return notFound
+    // Unsaved text stays readable even if its lesson is gone.
+    if (isNotFound(query.error) && !(unsaved && query.data)) return notFound
     // A failed refetch keeps the page, so unsaved text is not lost.
     if (!query.data) {
         if (!query.isError) return <Loading />
@@ -156,7 +155,6 @@ export const EditLesson = ({
     return (
         <LessonPage heading="Edit lesson" courseId={courseId}>
             <LessonForm
-                key={`${bfcacheId}:${query.data.id}`}
                 courseId={courseId}
                 sectionId={query.data.sectionId}
                 lesson={query.data}

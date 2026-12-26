@@ -1,11 +1,12 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError, AxiosHeaders } from 'axios'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { useUnsavedStore } from '@/lib/admin/unsaved-store'
+import { confirmLeave, useUnsavedStore } from '@/lib/admin/unsaved-store'
 import type { CourseDetail } from '@/types/course'
 import { AdminProviders } from '../AdminProviders'
 import { CourseForm } from './CourseForm'
+import { useDraftStore } from './draft-store'
 
 const replace = vi.fn()
 vi.mock('next/navigation', () => ({
@@ -30,6 +31,7 @@ vi.mock('../blogs/MarkdownField', () => ({
 }))
 
 const coursesApi = vi.hoisted(() => ({
+    getCourse: vi.fn(),
     createCourse: vi.fn(),
     updateCourse: vi.fn(),
     deleteCourse: vi.fn(),
@@ -52,16 +54,19 @@ const course: CourseDetail = {
     sections: [],
 }
 
-const validationError = (path: string, msg: string) => {
+const httpError = (status: number, error: object) => {
     const config = { headers: new AxiosHeaders() }
     return new AxiosError('fail', 'ERR', config, undefined, {
-        status: 400,
-        data: { errors: [{ type: 'field', path, msg, location: 'body' }] },
+        status,
+        data: { errors: [error] },
         statusText: '',
         headers: {},
         config,
     })
 }
+
+const validationError = (path: string, msg: string) =>
+    httpError(400, { type: 'field', path, msg, location: 'body' })
 
 const renderForm = (saved?: CourseDetail) =>
     render(
@@ -74,7 +79,8 @@ const save = () => userEvent.click(screen.getAllByRole('button', { name: /save/i
 
 describe('CourseForm', () => {
     beforeEach(() => {
-        vi.clearAllMocks()
+        vi.resetAllMocks()
+        useDraftStore.setState({ drafts: {} })
     })
 
     it('accepts a Bangla slug and opens the editor of the new course', async () => {
@@ -142,5 +148,102 @@ describe('CourseForm', () => {
         renderForm({ ...course, status: 'published' })
         expect(screen.getByLabelText('Slug')).toBeDisabled()
         expect(screen.getByRole('button', { name: /edit slug/i })).toBeInTheDocument()
+    })
+
+    const description = () => screen.getByLabelText('Description')
+    const dirty = () => useUnsavedStore.getState().dirty
+    const typeDescription = (value: string) =>
+        fireEvent.change(description(), { target: { value } })
+
+    it('allows no typing while the course is being created', async () => {
+        coursesApi.createCourse.mockReturnValue(new Promise(() => {}))
+        renderForm()
+        await userEvent.type(screen.getByLabelText('Title'), 'x')
+        await save()
+
+        await waitFor(() => expect(screen.getByLabelText('Title')).toBeDisabled())
+        expect(description()).toBeDisabled()
+        expect(screen.getByLabelText('Excerpt')).toBeDisabled()
+    })
+
+    it('allows no slug typing while a save is running', async () => {
+        coursesApi.updateCourse.mockReturnValue(new Promise(() => {}))
+        renderForm(course)
+        fireEvent.click(screen.getByLabelText('Published'))
+        await save()
+
+        await waitFor(() => expect(screen.getByLabelText('Slug')).toBeDisabled())
+        expect(screen.getByLabelText('Title')).toBeEnabled()
+    })
+
+    it.each([
+        ['new course', undefined],
+        ['course', course],
+    ])('keeps the text of a %s left without a warning', (_, saved) => {
+        const { unmount } = renderForm(saved)
+        typeDescription('Left behind')
+        unmount()
+
+        renderForm(saved)
+        expect(description()).toHaveValue('Left behind')
+        expect(dirty()).toBe(true)
+    })
+
+    it.each([
+        ['new course', undefined],
+        ['course', course],
+    ])('forgets the text of a %s after a confirmed leave', (_, saved) => {
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+        const { unmount } = renderForm(saved)
+        typeDescription('Not wanted')
+        act(() => {
+            confirmLeave()
+        })
+        expect(description()).toHaveValue('')
+        unmount()
+
+        renderForm(saved)
+        expect(description()).toHaveValue('')
+        expect(dirty()).toBe(false)
+        confirm.mockRestore()
+    })
+
+    it('keeps the texts of two courses apart', () => {
+        const { unmount } = renderForm(course)
+        typeDescription('For three')
+        unmount()
+
+        renderForm({ ...course, id: 4 })
+        expect(description()).toHaveValue('')
+    })
+
+    it('keeps the typed text on 409 until the latest version is loaded', async () => {
+        const changed = 'This changed elsewhere since you opened it.'
+        coursesApi.updateCourse.mockRejectedValue(
+            httpError(409, { msg: changed, location: 'server' }),
+        )
+        coursesApi.getCourse.mockResolvedValue({
+            ...course,
+            description: 'Newer',
+            updatedAt: '2026-11-02T00:00:00Z',
+        })
+        renderForm(course)
+        typeDescription('Mine')
+        await save()
+
+        expect(await screen.findByText(changed)).toBeInTheDocument()
+        expect(coursesApi.updateCourse).toHaveBeenCalledWith(3, {
+            description: 'Mine',
+            expectedUpdatedAt: course.updatedAt,
+        })
+        expect(description()).toHaveValue('Mine')
+        expect(dirty()).toBe(true)
+
+        await userEvent.click(screen.getByRole('button', { name: 'Load latest version' }))
+        await userEvent.click(
+            await screen.findByRole('button', { name: 'Discard my text' }),
+        )
+        await waitFor(() => expect(description()).toHaveValue('Newer'))
+        expect(dirty()).toBe(false)
     })
 })

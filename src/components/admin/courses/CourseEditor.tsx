@@ -48,7 +48,7 @@ export const CourseEditor = ({ id }: { id: number }) => {
     return (
         <>
             <h1 className="mb-4 text-2xl font-semibold break-words">Edit course</h1>
-            <CourseForm key={query.data.id} course={query.data} />
+            <CourseForm course={query.data} />
             <CourseOutline
                 key={`outline-${query.data.id}`}
                 course={query.data}

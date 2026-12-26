@@ -5,20 +5,50 @@ import { Alert, Button, Form, Input, Radio } from 'antd'
 import type { ReactNode } from 'react'
 import { SLUG_PATTERN } from '@/lib/slug'
 
-/** The error of a failed save and the notice about a changed slug. */
+/**
+ * The error of a failed save and the notice about a changed slug. With
+ * `onLoadLatest`, the error offers to load the version saved elsewhere.
+ */
 export const FormAlerts = ({
     error,
     notice,
+    onLoadLatest,
 }: {
     error: string | null
     notice: string | null
+    onLoadLatest?: () => void
 }) => (
     <>
-        {error && <Alert type="error" showIcon title={error} className="mb-4" />}
+        {error && (
+            <Alert
+                type="error"
+                showIcon
+                title={error}
+                action={
+                    onLoadLatest && (
+                        <Button onClick={onLoadLatest}>Load latest version</Button>
+                    )
+                }
+                className="mb-4"
+            />
+        )}
         {notice && (
             <Alert type="warning" showIcon title={notice} className="mb-4" closable />
         )}
     </>
+)
+
+/** Groups the fields of a form; while `disabled`, none of them can be edited. */
+export const FormFields = ({
+    disabled,
+    children,
+}: {
+    disabled: boolean
+    children: ReactNode
+}) => (
+    <fieldset disabled={disabled} className="m-0 min-w-0 border-0 p-0">
+        {children}
+    </fieldset>
 )
 
 /** Required title of at most 200 characters. */
@@ -49,14 +79,19 @@ export const StatusField = () => (
     </Form.Item>
 )
 
-/** Slug input. While `locked`, it is disabled and offers to unlock. */
+/**
+ * Slug input. While `locked`, it is disabled and offers to unlock. While `saving`,
+ * it is disabled too: a save that publishes locks the slug.
+ */
 export const SlugField = ({
     isNew,
     locked,
+    saving,
     onUnlock,
 }: {
     isNew: boolean
     locked: boolean
+    saving: boolean
     onUnlock: () => void
 }) => (
     <Form.Item
@@ -72,7 +107,7 @@ export const SlugField = ({
         ]}
     >
         <Input
-            disabled={locked}
+            disabled={locked || saving}
             suffix={
                 // Always an element: adding a suffix later remounts the input.
                 <span>
@@ -81,6 +116,7 @@ export const SlugField = ({
                             type="link"
                             size="small"
                             icon={<EditOutlined />}
+                            disabled={saving}
                             onClick={onUnlock}
                         >
                             Edit slug

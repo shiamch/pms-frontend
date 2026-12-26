@@ -346,6 +346,12 @@ export const CourseOutline = ({
     const [error, setError] = useState<string | null>(null)
     const courseKey = ['course', course.id]
 
+    /** An older response that is still on its way must not put the old order back. */
+    const cacheSaved = async (saved: CourseDetail) => {
+        await queryClient.cancelQueries({ queryKey: courseKey })
+        queryClient.setQueryData(courseKey, saved)
+    }
+
     const mutation = useMutation({
         mutationFn: (change: Change) => change(),
         onMutate: () => setError(null),
@@ -355,7 +361,7 @@ export const CourseOutline = ({
         onSettled: (saved) =>
             Promise.all([
                 saved
-                    ? queryClient.setQueryData(courseKey, saved)
+                    ? cacheSaved(saved)
                     : queryClient.invalidateQueries({ queryKey: courseKey }),
                 queryClient.invalidateQueries({ queryKey: ['courses'] }),
             ]),

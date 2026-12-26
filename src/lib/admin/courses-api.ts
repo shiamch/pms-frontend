@@ -25,6 +25,12 @@ export interface LessonInput {
     status?: PublishStatus
 }
 
+/** Sent with a change, so it is refused if the item changed in the meantime. */
+export interface ExpectedVersion {
+    /** `updatedAt` of the version the edits are based on. */
+    expectedUpdatedAt?: string
+}
+
 export interface ListCoursesParams {
     currentPage: number
     perPage: number
@@ -47,7 +53,7 @@ export const createCourse = (body: CourseInput) =>
     api.post<CourseDetail>('/admin/courses', body).then((res) => res.data)
 
 /** Updates only the given fields of a course. */
-export const updateCourse = (id: number, body: Partial<CourseInput>) =>
+export const updateCourse = (id: number, body: Partial<CourseInput> & ExpectedVersion) =>
     api.patch<CourseDetail>(`/admin/courses/${id}`, body).then((res) => res.data)
 
 /** Deletes a course with its sections and lessons. */
@@ -94,7 +100,7 @@ export const createLesson = (sectionId: number, body: LessonInput) =>
         .then((res) => res.data)
 
 /** Updates only the given fields of a lesson. */
-export const updateLesson = (id: number, body: Partial<LessonInput>) =>
+export const updateLesson = (id: number, body: Partial<LessonInput> & ExpectedVersion) =>
     api.patch<LessonDetail>(`/admin/lessons/${id}`, body).then((res) => res.data)
 
 /** Deletes a lesson. */
