@@ -5,6 +5,8 @@ import { isAxiosError } from 'axios'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, type ReactNode } from 'react'
+import { Container } from '@/components/public/Container'
+import { SiteFrame } from '@/components/public/SiteFrame'
 import { SiteHeader } from '@/components/public/SiteHeader'
 import { getErrorMessage } from '@/lib/admin/errors'
 import './preview.css'
@@ -49,12 +51,9 @@ const ViewLink = ({
 /** The bar that tells a preview from the real page, above the site's own header. */
 export const PreviewFrame = ({
     editHref,
-    wide = false,
     children,
 }: {
     editHref: string
-    /** As wide as the public lesson page. */
-    wide?: boolean
     children: ReactNode
 }) => {
     const pathname = usePathname()
@@ -75,22 +74,22 @@ export const PreviewFrame = ({
                     Back to editing
                 </Link>
             </div>
-            {/* Only for the look: its links would leave the preview. */}
-            <div inert>
-                <SiteHeader account={false} />
-            </div>
-            <main
-                className={`mx-auto w-full flex-1 px-4 py-8 ${wide ? 'max-w-6xl' : 'max-w-3xl'}`}
-            >
-                {children}
-            </main>
+            <SiteFrame>
+                {/* Only for the look: its links would leave the preview. */}
+                <div inert>
+                    <SiteHeader account={false} />
+                </div>
+                <main className="flex flex-1 flex-col">{children}</main>
+            </SiteFrame>
         </div>
     )
 }
 
 /** Shown instead of a page that visitors cannot open. */
 export const NotPublic = () => (
-    <p className="text-neutral-600">Visitors can&apos;t see this yet.</p>
+    <Container className="py-10">
+        <p>Visitors can&apos;t see this yet.</p>
+    </Container>
 )
 
 /** Shown when the address leads to nothing. */

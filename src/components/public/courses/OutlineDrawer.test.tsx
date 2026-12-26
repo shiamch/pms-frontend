@@ -16,8 +16,12 @@ describe('OutlineDrawer', () => {
         listeners.forEach((listener) => listener({ matches }))
 
     const openDrawer = () => {
-        const view = render(<OutlineDrawer>outline</OutlineDrawer>)
-        fireEvent.click(screen.getByRole('button', { name: '☰ Course outline' }))
+        const view = render(
+            <OutlineDrawer title="Node" position="২ / ৮">
+                outline
+            </OutlineDrawer>,
+        )
+        fireEvent.click(screen.getByRole('button', { name: /Node.*২ \/ ৮/ }))
         return { ...view, dialog: view.container.querySelector('dialog')! }
     }
 

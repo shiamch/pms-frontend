@@ -1,9 +1,10 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
+import { LessonNext } from '@/components/public/courses/LessonNext'
 import { LessonView } from '@/components/public/courses/LessonView'
 import { getCourse, getLesson } from '@/lib/admin/courses-api'
-import { asVisitor } from '@/lib/course-nav'
+import { asVisitor, lessonNav } from '@/lib/course-nav'
 import { previewLinks } from './preview-links'
 import {
     isId,
@@ -14,19 +15,6 @@ import {
     retryPreview,
     useVisitorView,
 } from './PreviewFrame'
-
-/** Looks like the button for students, but there is no student here. */
-const DisabledComplete = () => (
-    <div className="mt-10">
-        <button
-            type="button"
-            disabled
-            className="rounded-lg border border-neutral-900 bg-neutral-900 px-4 py-2 font-medium text-white opacity-60"
-        >
-            Mark as complete
-        </button>
-    </div>
-)
 
 /** The public lesson page, filled with the saved lesson, even a draft. */
 export const LessonPreview = ({
@@ -70,22 +58,21 @@ export const LessonPreview = ({
         if (lesson.courseId !== courseId) return <PreviewNotFound />
         const isPublic = course.status === 'published' && lesson.status === 'published'
         if (visitor && !isPublic) return <NotPublic />
+        const shown = visitor ? asVisitor(course) : course
+        const links = previewLinks(courseId, search)
         return (
             <LessonView
-                course={visitor ? asVisitor(course) : course}
+                course={shown}
                 lesson={lesson}
-                links={previewLinks(courseId, search)}
+                links={links}
                 showProgress={false}
-                action={<DisabledComplete />}
+                action={<LessonNext nav={lessonNav(shown, lesson.slug, links)} />}
             />
         )
     }
 
     return (
-        <PreviewFrame
-            editHref={`/admin/courses/${courseId}/lessons/${lessonId}/edit`}
-            wide
-        >
+        <PreviewFrame editHref={`/admin/courses/${courseId}/lessons/${lessonId}/edit`}>
             {renderPage()}
         </PreviewFrame>
     )

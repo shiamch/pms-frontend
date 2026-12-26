@@ -3,13 +3,17 @@
 Frontend for the personal management system (`pms-backend`). It has these parts in one
 Next.js app:
 
-- **Public blog** (`/`, `/blog`, `/blog/[slug]`): server-rendered, so posts can be
+- **Home** (`/`): what the site is for, a course search, and the way into the first
+  lesson. The public site is in Bangla; the admin panel is in English.
+- **Public blog** (`/blog`, `/blog/[slug]`): server-rendered, so posts can be
   found by Google, and every post gets an Open Graph share image.
 - **Free courses** (`/courses`, `/courses/[slug]`, `/courses/[slug]/[lessonSlug]`):
   server-rendered text lessons with an optional YouTube video, a course outline
   (a drawer on phones) and previous / next links. No account is needed to read.
-- **Student sign-in** (`/login`): readers can sign in with Google to mark lessons as
-  completed and see their progress. `/privacy` says what is stored.
+- **Student accounts** (`/login`, `/signup`): with Google, or with name, email and
+  password. A new account and a forgotten password (`/forgot-password`) are confirmed
+  with a code from a mail. Signed in, readers can mark lessons as completed and go on
+  where they stopped. `/privacy` says what is stored.
 - **Admin panel** (`/admin`): only the owner can use it. You can write, edit, publish
   and delete posts in Markdown, and track personal expenses (`/admin/expenses`): a monthly
   dashboard, expenses with several items, recurring payments, budgets per category,
@@ -72,21 +76,24 @@ panel.
 src/
   app/
     (public)/          public blog, course, sign-in and privacy pages
-    (reader)/          the lesson page, with a wider layout
+    (reader)/          the lesson page
     admin/             admin panel; (panel)/ holds the pages behind the sidebar,
                        (preview)/ the course and lesson previews
     opengraph-image.tsx, sitemap.ts, robots.ts
   components/
-    public/            header, footer, account menu, post cards, pagination,
-                       courses/ (cards, outline, video, lesson pager, progress,
-                       Complete button)
+    public/            SiteFrame (look and language), header, footer, account menu,
+                       post list, pagination, home/, auth/ (sign-in, signup, codes),
+                       courses/ (cards, covers, outline, video, progress,
+                       lesson actions)
     admin/             shell, login form, blog list, blog editor, expenses/ (dashboard,
                        expense form, recurring, budget, categories and products)
   lib/
     env.ts             all environment config
     public-api.ts      cached server-side fetches for the public site
     public-courses.ts  the same for courses and lessons
-    course-nav.ts      course and lesson links, previous / next
+    course-nav.ts      course and lesson links, previous / next, where to resume
+    bangla.ts          numbers and dates in Bangla
+    site-fonts.ts      fonts of the public site
     student/           student requests, the shared signed-in state and progress,
                        sign-in links
     markdown/          safe Markdown renderer and description helper
@@ -113,8 +120,8 @@ src/
   referrer policy and a permissions policy. The only frames allowed are
   `youtube-nocookie.com` videos.
 - Admin pages send `noindex`, and `robots.txt` disallows `/admin`. Admin code is never
-  loaded on public pages. `/login` sends `noindex` too, but is not in `robots.txt`, or
-  crawlers would never see it.
+  loaded on public pages. The sign-in pages send `noindex` too, but are not in
+  `robots.txt`, or crawlers would never see it.
 - Login redirects only go back to `/admin/...` paths, and student sign-in only to public
   paths of this site, so they can't be used as open redirects.
 

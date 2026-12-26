@@ -1,26 +1,25 @@
 import Link from 'next/link'
 import { courseHref } from '@/lib/course-nav'
+import { courseStats } from '@/lib/course-stats'
 import type { CourseSummary } from '@/types/course'
+import { CourseCover } from './CourseCover'
 
-const statsLabel = ({ lessonCount, totalMinutes }: CourseSummary) => {
-    if (lessonCount === 0) return 'Lessons coming soon'
-    return `${lessonCount} ${lessonCount === 1 ? 'lesson' : 'lessons'} · ${totalMinutes} min`
-}
-
-/** One course in the list: cover, title, excerpt, lesson count and total minutes. */
-export const CourseCard = ({ course }: { course: CourseSummary }) => (
-    <article className="relative overflow-hidden rounded-lg border border-neutral-200 hover:border-neutral-400">
-        {course.coverImageUrl && (
-            // eslint-disable-next-line @next/next/no-img-element -- covers can be on any host
-            <img
-                src={course.coverImageUrl}
-                alt=""
-                loading="lazy"
-                className="aspect-video w-full object-cover"
-            />
-        )}
-        <div className="p-4">
-            <h2 className="text-xl font-semibold break-words">
+/** One course in a grid: cover, title, excerpt, lesson count and total minutes. */
+export const CourseCard = ({
+    course,
+    heading: Heading = 'h2',
+}: {
+    course: CourseSummary
+    heading?: 'h2' | 'h3'
+}) => (
+    <article className="relative flex flex-col overflow-hidden rounded-[14px] border border-line bg-white hover:border-brand">
+        <CourseCover
+            title={course.title}
+            coverImageUrl={course.coverImageUrl}
+            className="aspect-video w-full"
+        />
+        <div className="flex flex-1 flex-col gap-1 p-5">
+            <Heading className="text-[1.375rem] leading-snug font-bold break-words">
                 {/* The stretched pseudo-element makes the whole card clickable. */}
                 <Link
                     href={courseHref(course.slug)}
@@ -28,11 +27,24 @@ export const CourseCard = ({ course }: { course: CourseSummary }) => (
                 >
                     {course.title}
                 </Link>
-            </h2>
-            {course.excerpt && (
-                <p className="mt-2 text-neutral-700 break-words">{course.excerpt}</p>
-            )}
-            <p className="mt-3 text-sm text-neutral-500">{statsLabel(course)}</p>
+            </Heading>
+            {course.excerpt && <p className="break-words text-muted">{course.excerpt}</p>}
+            <p className="mt-auto pt-3 text-base font-medium">{courseStats(course)}</p>
         </div>
     </article>
+)
+
+/** Course cards side by side, one below the other on a phone. */
+export const CourseGrid = ({
+    courses,
+    heading,
+}: {
+    courses: CourseSummary[]
+    heading?: 'h2' | 'h3'
+}) => (
+    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {courses.map((course) => (
+            <CourseCard key={course.id} course={course} heading={heading} />
+        ))}
+    </div>
 )

@@ -143,6 +143,13 @@ const saveCompletion = async (slug: string, lessonId: number, done: boolean) => 
     }
 }
 
+/** Shows a student who just signed in, without the progress of anyone before. */
+export const signedIn = (student: Student) => {
+    // A lookup from before the sign-in would say that nobody is there.
+    lookup = null
+    setState({ ...SIGNED_OUT, student })
+}
+
 /** Ends the session. Rejects, and stays signed in, when the backend fails. */
 const signOut = async () => {
     await logoutStudent()

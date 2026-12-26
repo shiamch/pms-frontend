@@ -1,6 +1,12 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
-import { afterEach } from 'vitest'
+import { afterEach, vi } from 'vitest'
+
+// Next.js replaces these calls at build time; outside a build they do not exist.
+vi.mock('next/font/google', () => {
+    const font = () => ({ variable: '', className: '' })
+    return { Inter: font, Hind_Siliguri: font, JetBrains_Mono: font }
+})
 
 afterEach(() => {
     cleanup()

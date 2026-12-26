@@ -9,7 +9,7 @@ const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin']
 export const metadata: Metadata = {
     metadataBase: new URL(env.siteUrl),
     title: { default: env.siteName, template: `%s | ${env.siteName}` },
-    description: `Writing by ${env.siteName}.`,
+    description: 'বাংলায় programming-এর ফ্রি course। পড়া শুরু করতে account লাগে না।',
     openGraph: { siteName: env.siteName, type: 'website' },
 }
 
