@@ -11,16 +11,17 @@ import { courseHref, lessonHref } from '@/lib/course-nav'
 import { formatDate } from '@/lib/format-date'
 import { Markdown } from '@/lib/markdown/Markdown'
 import { toDescription } from '@/lib/markdown/describe'
+import { deferPlaceholder, PLACEHOLDER_SLUG } from '@/lib/placeholder'
 import { getPublishedCourse, getPublishedLesson } from '@/lib/public-courses'
 import { decodeSlug } from '@/lib/slug'
 import type { PublicLesson } from '@/types/course'
 
 /**
- * Cache Components needs at least one param at build time. Real slugs render
- * on first request and are then cached, so the build never needs the backend.
+ * Real slugs render on first request and are then cached, so the build never
+ * needs the backend.
  */
 export const generateStaticParams = () => [
-    { slug: '__placeholder__', lessonSlug: '__placeholder__' },
+    { slug: PLACEHOLDER_SLUG, lessonSlug: PLACEHOLDER_SLUG },
 ]
 
 // Render the whole lesson before flushing, as blog posts do.
@@ -30,6 +31,7 @@ type Props = PageProps<'/courses/[slug]/[lessonSlug]'>
 
 const readSlugs = async (params: Props['params']) => {
     const { slug, lessonSlug } = await params
+    await deferPlaceholder(slug)
     return { courseSlug: decodeSlug(slug), lessonSlug: decodeSlug(lessonSlug) }
 }
 

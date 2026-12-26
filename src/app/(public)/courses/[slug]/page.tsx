@@ -7,24 +7,31 @@ import { LoadError } from '@/components/public/LoadError'
 import { courseHref, flattenLessons, lessonHref } from '@/lib/course-nav'
 import { Markdown } from '@/lib/markdown/Markdown'
 import { toDescription } from '@/lib/markdown/describe'
+import { deferPlaceholder, PLACEHOLDER_SLUG } from '@/lib/placeholder'
 import { getPublishedCourse } from '@/lib/public-courses'
 import { decodeSlug } from '@/lib/slug'
 import type { CourseDetail } from '@/types/course'
 
 /**
- * Cache Components needs at least one param at build time. Real slugs render
- * on first request and are then cached, so the build never needs the backend.
+ * Real slugs render on first request and are then cached, so the build never
+ * needs the backend.
  */
-export const generateStaticParams = () => [{ slug: '__placeholder__' }]
+export const generateStaticParams = () => [{ slug: PLACEHOLDER_SLUG }]
 
 // Render the whole course before flushing, as blog posts do.
 export const instant = false
+
+const readSlug = async (params: PageProps<'/courses/[slug]'>['params']) => {
+    const { slug } = await params
+    await deferPlaceholder(slug)
+    return decodeSlug(slug)
+}
 
 /** Title, description, canonical URL and share tags of one course. */
 export const generateMetadata = async ({
     params,
 }: PageProps<'/courses/[slug]'>): Promise<Metadata> => {
-    const slug = decodeSlug((await params).slug)
+    const slug = await readSlug(params)
     const course = await getPublishedCourse(slug)
     if (!course || course === 'error')
         return { title: 'Course not found', robots: { index: false } }
@@ -63,7 +70,7 @@ const Lessons = ({ course }: { course: CourseDetail }) => {
 
 /** One course: description, outline and a link to the first lesson. */
 const CoursePage = async ({ params }: PageProps<'/courses/[slug]'>) => {
-    const slug = decodeSlug((await params).slug)
+    const slug = await readSlug(params)
     const course = await getPublishedCourse(slug)
     if (course === null) notFound()
     if (course === 'error')
