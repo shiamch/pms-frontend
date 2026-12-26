@@ -1,12 +1,20 @@
 # pms-frontend
 
-Frontend for the personal management system (`pms-backend`). It has two parts in one
+Frontend for the personal management system (`pms-backend`). It has these parts in one
 Next.js app:
 
 - **Public blog** (`/`, `/blog`, `/blog/[slug]`): server-rendered, so posts can be
   found by Google, and every post gets an Open Graph share image.
+- **Free courses** (`/courses`, `/courses/[slug]`, `/courses/[slug]/[lessonSlug]`):
+  server-rendered text lessons with an optional YouTube video, a course outline
+  (a drawer on phones) and previous / next links. No account is needed to read.
+- **Student sign-in** (`/login`): readers can sign in with Google to mark lessons as
+  completed and see their progress. `/privacy` says what is stored.
 - **Admin panel** (`/admin`): only the owner can use it. You can write, edit, publish
-  and delete posts in Markdown.
+  and delete posts in Markdown, and track personal expenses (`/admin/expenses`): a monthly
+  dashboard, expenses with several items, recurring payments, budgets per category,
+  and the categories and products they use. Money is shown in taka and sent to the
+  backend in poisha.
 
 Every page is mobile responsive.
 
@@ -35,12 +43,13 @@ panel.
 
 ## Environment variables
 
-| Name                          | Used by                                                 | Example                        |
-| ----------------------------- | ------------------------------------------------------- | ------------------------------ |
-| `NEXT_PUBLIC_BACKEND_API_URL` | browser (admin)                                         | `http://localhost:5600/api/v1` |
-| `BACKEND_API_URL`             | Next server (public pages); falls back to the one above | `http://localhost:5600/api/v1` |
-| `NEXT_PUBLIC_SITE_URL`        | canonical, Open Graph and sitemap URLs                  | `http://localhost:5173`        |
-| `NEXT_PUBLIC_SITE_NAME`       | titles, header, share images                            | `Shiam Chowdhury`              |
+| Name                          | Used by                                                    | Example                        |
+| ----------------------------- | ---------------------------------------------------------- | ------------------------------ |
+| `NEXT_PUBLIC_BACKEND_API_URL` | browser (admin, students)                                  | `http://localhost:5600/api/v1` |
+| `BACKEND_API_URL`             | Next server (public pages); falls back to the one above    | `http://localhost:5600/api/v1` |
+| `NEXT_PUBLIC_SITE_URL`        | canonical, Open Graph and sitemap URLs                     | `http://localhost:5173`        |
+| `NEXT_PUBLIC_SITE_NAME`       | titles, header, share images                               | `Shiam Chowdhury`              |
+| `NEXT_PUBLIC_CONTACT_EMAIL`   | contact on `/privacy`; empty: "ask the owner of this site" | (empty)                        |
 
 `NEXT_PUBLIC_*` values are baked in at build time, so rebuild after you change them.
 
@@ -58,17 +67,26 @@ panel.
 ```
 src/
   app/
-    (public)/          public blog pages (Server Components)
+    (public)/          public blog, course, sign-in and privacy pages
+    (reader)/          the lesson page, with a wider layout
     admin/             admin panel; (panel)/ holds the pages behind the sidebar
     opengraph-image.tsx, sitemap.ts, robots.ts
   components/
-    public/            header, footer, post cards, pagination
-    admin/             shell, login form, blog list, blog editor
+    public/            header, footer, account menu, post cards, pagination,
+                       courses/ (cards, outline, video, lesson pager, progress,
+                       Complete button)
+    admin/             shell, login form, blog list, blog editor, expenses/ (dashboard,
+                       expense form, recurring, budget, categories and products)
   lib/
     env.ts             all environment config
     public-api.ts      cached server-side fetches for the public site
+    public-courses.ts  the same for courses and lessons
+    course-nav.ts      course and lesson links, previous / next
+    student/           student requests, the shared signed-in state and progress,
+                       sign-in links
     markdown/          safe Markdown renderer and description helper
-    admin/             axios client, auth store, guard helpers, blog API
+    admin/             axios client, auth store, guard helpers, blog API,
+                       expense API, taka and month helpers (Asia/Dhaka)
   proxy.ts             redirects to login when there are no auth cookies
 ```
 
@@ -81,20 +99,36 @@ src/
 - Tokens stay in the backend's `httpOnly` cookies and never reach JavaScript or
   `localStorage`. When parallel requests get a 401, they share one refresh call, because
   the backend rotates the refresh token.
-- Post content is Markdown rendered with raw HTML disabled and `rehype-sanitize`. The
+- Post and lesson content is Markdown rendered with raw HTML disabled and `rehype-sanitize`. The
   admin preview uses the same renderer.
+- Students have their own session, an `httpOnly` cookie that no admin route accepts.
+  Their name and progress load in the browser after the page, so cached pages are the
+  same for everyone.
 - Security headers on every response: CSP, `X-Frame-Options: DENY`, `nosniff`, a strict
-  referrer policy and a permissions policy.
+  referrer policy and a permissions policy. The only frames allowed are
+  `youtube-nocookie.com` videos.
 - Admin pages send `noindex`, and `robots.txt` disallows `/admin`. Admin code is never
-  loaded on public pages.
-- Login redirects only go back to `/admin/...` paths, so they can't be used as open
-  redirects.
+  loaded on public pages. `/login` sends `noindex` too, but is not in `robots.txt`, or
+  crawlers would never see it.
+- Login redirects only go back to `/admin/...` paths, and student sign-in only to public
+  paths of this site, so they can't be used as open redirects.
 
 ## Caching
 
-Public data is cached with `'use cache'` + `cacheLife('minutes')`. A newly published or
-edited post shows up on the site and in the sitemap within about a minute. A failed
-backend call is cached for only a few seconds.
+Public data is cached with `'use cache'` + `cacheLife('minutes')`. Saving in the admin panel does
+not clear it, so a change to a post, course or lesson appears on the site and in the sitemap like this:
+
+- For the first minute after a page was made, everyone gets that copy.
+- After that minute, the next visitor may still get the old copy, while a new one is made in the
+  background. Visitors after that get the new one. So the change waits for a visit, not only for time.
+- A copy that is an hour old is no longer used: the next visitor waits for a new one. After a quiet
+  spell, the first visitor can therefore see a page that is up to an hour old.
+- Someone already browsing the site may keep a page they loaded for up to five minutes.
+
+**Unpublishing works the same way.** The page stays readable until it has been made again, so do not
+count on it to hide something at once.
+
+A failed backend call is cached for only a few seconds.
 
 ## Deployment plan (not done yet)
 

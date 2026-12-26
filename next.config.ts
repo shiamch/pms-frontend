@@ -12,6 +12,7 @@ const contentSecurityPolicy = [
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
+    'frame-src https://www.youtube-nocookie.com',
     `connect-src 'self' ${backendOrigin}${isDev ? ' ws:' : ''}`,
     "frame-ancestors 'none'",
     "base-uri 'self'",

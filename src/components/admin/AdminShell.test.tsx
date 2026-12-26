@@ -9,6 +9,7 @@ const replace = vi.fn()
 vi.mock('next/navigation', () => ({
     useRouter: () => ({ push: vi.fn(), replace }),
     usePathname: () => '/admin/blogs/5/edit',
+    useSearchParams: () => new URLSearchParams(),
 }))
 
 const authApi = vi.hoisted(() => ({ login: vi.fn(), self: vi.fn(), logout: vi.fn() }))

@@ -7,7 +7,11 @@ const TIMEOUT_MS = 5000
 
 type FetchResult<T> = { ok: true; data: T } | { ok: false; status: number | null }
 
-const getJson = async <T>(path: string): Promise<FetchResult<T>> => {
+/**
+ * Reads JSON from a public backend endpoint. Never throws: a failure carries the
+ * response status, or null when the backend could not be reached.
+ */
+export const getJson = async <T>(path: string): Promise<FetchResult<T>> => {
     try {
         const res = await fetch(`${env.backendApiUrl}${path}`, {
             headers: { Accept: 'application/json' },
@@ -23,7 +27,8 @@ const getJson = async <T>(path: string): Promise<FetchResult<T>> => {
 /**
  * Lists published posts for visitors. Returns null when the backend fails,
  * so pages can show an error state instead of crashing.
- * Successful results are cached for about a minute; failures only for seconds.
+ * Successful results are made again on a visit after a minute, and dropped after an
+ * hour; failures are cached only for seconds. See "Caching" in the README.
  */
 export const listPublishedPosts = async ({
     page = 1,

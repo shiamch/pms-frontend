@@ -6,6 +6,7 @@ import { BlogsList } from './BlogsList'
 vi.mock('next/navigation', () => ({
     useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
     usePathname: () => '/admin/blogs',
+    useSearchParams: () => new URLSearchParams(),
 }))
 
 const blogsApi = vi.hoisted(() => ({

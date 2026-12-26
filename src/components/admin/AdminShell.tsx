@@ -1,6 +1,11 @@
 'use client'
 
-import { LogoutOutlined, MenuOutlined, UserOutlined } from '@ant-design/icons'
+import {
+    LogoutOutlined,
+    MenuOutlined,
+    SearchOutlined,
+    UserOutlined,
+} from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
     Avatar,
@@ -8,6 +13,8 @@ import {
     Drawer,
     Dropdown,
     Grid,
+    Input,
+    type InputRef,
     Layout,
     Menu,
     Modal,
@@ -24,39 +31,92 @@ import { useAuthStore } from '@/lib/admin/auth-store'
 import { getErrorMessage } from '@/lib/admin/errors'
 import type { User } from '@/types/user'
 import { confirmLeave, useUnsavedStore } from '@/lib/admin/unsaved-store'
-import { activeMenuKey, adminMenu } from './menu'
+import content from '@/content/admin.json'
+import { activeMenuKey, adminMenuGroups } from './menu'
 
 const { Header, Sider, Content } = Layout
 
-const Brand = () => (
+const Brand = ({ compact = false }: { compact?: boolean }) => (
     <Link
         href="/admin"
-        className="block truncate px-4 py-4 text-lg font-semibold text-neutral-900"
+        aria-label="PMS Admin home"
+        className={`flex items-center gap-2 truncate pt-5 pb-3.5 text-[15px] font-bold text-zinc-950 ${compact ? 'justify-center' : 'px-[22px]'}`}
     >
-        PMS Admin
+        <span className="inline-block size-[22px] shrink-0 rounded-md bg-zinc-900" />
+        {!compact && content.brand}
     </Link>
 )
 
-const NavMenu = ({ onNavigate }: { onNavigate?: () => void }) => {
+const NavMenu = ({
+    onNavigate,
+    collapsed = false,
+}: {
+    onNavigate?: () => void
+    collapsed?: boolean
+}) => {
     const pathname = usePathname()
     const router = useRouter()
     const selected = activeMenuKey(pathname)
     return (
-        <Menu
-            mode="inline"
-            selectedKeys={selected ? [selected] : []}
-            style={{ borderInlineEnd: 'none' }}
-            items={adminMenu.map((item) => ({
-                key: item.key,
-                icon: item.icon,
-                label: item.label,
-                onClick: () => {
-                    if (!confirmLeave()) return
-                    useUnsavedStore.getState().setDirty(false)
-                    onNavigate?.()
-                    router.push(item.href)
-                },
-            }))}
+        <>
+            {adminMenuGroups.map(({ group, items }) => (
+                <div key={group}>
+                    {!collapsed && (
+                        <div className="px-[22px] pt-3 pb-1 text-[11px] font-semibold tracking-[0.08em] text-zinc-500 uppercase opacity-80">
+                            {group}
+                        </div>
+                    )}
+                    <Menu
+                        mode="inline"
+                        inlineCollapsed={collapsed}
+                        selectedKeys={selected ? [selected] : []}
+                        style={{ borderInlineEnd: 'none', background: 'transparent' }}
+                        items={items.map((item) => ({
+                            key: item.key,
+                            icon: item.icon,
+                            label: item.label,
+                            onClick: () => {
+                                if (!item.href || !confirmLeave()) return
+                                useUnsavedStore.getState().setDirty(false)
+                                onNavigate?.()
+                                router.push(item.href)
+                            },
+                        }))}
+                    />
+                </div>
+            ))}
+        </>
+    )
+}
+
+/** Header search: ⌘K / Ctrl+K focuses it, Enter searches the blog list. */
+const HeaderSearch = () => {
+    const router = useRouter()
+    const ref = useRef<InputRef>(null)
+    useEffect(() => {
+        const onKey = (event: KeyboardEvent) => {
+            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+                event.preventDefault()
+                ref.current?.focus()
+            }
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+    }, [])
+    return (
+        <Input
+            ref={ref}
+            aria-label="Search blogs"
+            placeholder={content.searchPlaceholder}
+            prefix={<SearchOutlined className="text-zinc-400" />}
+            suffix={<kbd className="font-sans text-xs text-zinc-400">⌘K</kbd>}
+            style={{ maxWidth: 320, height: 32 }}
+            onPressEnter={(event) => {
+                const q = event.currentTarget.value.trim()
+                router.push(
+                    q ? `/admin/blogs?q=${encodeURIComponent(q)}` : '/admin/blogs',
+                )
+            }}
         />
     )
 }
@@ -172,13 +232,14 @@ export const AdminShell = ({ children }: { children: ReactNode }) => {
             {isDesktop && (
                 <Sider
                     theme="light"
+                    width={210}
                     collapsible
                     collapsed={collapsed}
                     onCollapse={setCollapsed}
                     style={{ borderInlineEnd: `1px solid ${token.colorBorderSecondary}` }}
                 >
-                    {!collapsed && <Brand />}
-                    <NavMenu />
+                    <Brand compact={collapsed} />
+                    <NavMenu collapsed={collapsed} />
                 </Sider>
             )}
             <Drawer
@@ -187,7 +248,7 @@ export const AdminShell = ({ children }: { children: ReactNode }) => {
                 onClose={() => setDrawerOpen(false)}
                 size={260}
                 styles={{ body: { padding: 0 } }}
-                title="PMS Admin"
+                title={content.brand}
             >
                 <NavMenu onNavigate={() => setDrawerOpen(false)} />
             </Drawer>
@@ -198,14 +259,14 @@ export const AdminShell = ({ children }: { children: ReactNode }) => {
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         gap: 12,
-                        paddingInline: isDesktop ? 24 : 16,
+                        height: 56,
+                        lineHeight: 'normal',
+                        paddingInline: isDesktop ? 20 : 16,
                         background: token.colorBgContainer,
                         borderBottom: `1px solid ${token.colorBorderSecondary}`,
                     }}
                 >
-                    {isDesktop ? (
-                        <span />
-                    ) : (
+                    {!isDesktop && (
                         <Button
                             type="text"
                             icon={<MenuOutlined />}
@@ -213,18 +274,23 @@ export const AdminShell = ({ children }: { children: ReactNode }) => {
                             onClick={() => setDrawerOpen(true)}
                         />
                     )}
+                    <HeaderSearch />
+                    <span className="flex-1" />
                     <Dropdown menu={userMenu} trigger={['click']} placement="bottomRight">
-                        <Button
-                            type="text"
+                        <button
+                            type="button"
                             aria-label="Account menu"
-                            className="flex items-center gap-2"
+                            className="cursor-pointer rounded-full border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-zinc-900"
                         >
-                            <Avatar size="small" icon={<UserOutlined />} />
-                            <span className="hidden sm:inline">{owner.firstName}</span>
-                        </Button>
+                            <Avatar
+                                size={30}
+                                icon={<UserOutlined />}
+                                style={{ background: token.colorPrimary, opacity: 0.85 }}
+                            />
+                        </button>
                     </Dropdown>
                 </Header>
-                <Content style={{ padding: isDesktop ? 24 : 16 }}>{children}</Content>
+                <Content style={{ padding: isDesktop ? 22 : 16 }}>{children}</Content>
             </Layout>
             <Modal
                 open={sessionExpired}

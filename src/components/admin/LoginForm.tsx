@@ -42,8 +42,8 @@ export const LoginForm = () => {
     })
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-neutral-50 px-4 py-8">
-            <Card className="w-full max-w-[400px]">
+        <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-4 py-8">
+            <Card className="w-full max-w-[400px] border-zinc-200">
                 <Typography.Title level={3} style={{ marginTop: 0 }}>
                     Sign in
                 </Typography.Title>

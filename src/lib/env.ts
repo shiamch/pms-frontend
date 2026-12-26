@@ -16,4 +16,6 @@ export const env = {
         process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:5173',
     ),
     siteName: process.env.NEXT_PUBLIC_SITE_NAME || 'Shiam Chowdhury',
+    /** Shown on the privacy page; null when the owner has not set one. */
+    contactEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || null,
 }
