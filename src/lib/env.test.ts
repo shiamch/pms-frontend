@@ -20,4 +20,11 @@ describe('env', () => {
         vi.stubEnv('NEXT_PUBLIC_BACKEND_API_URL', 'http://x/api/v1')
         expect((await loadEnv()).backendApiUrl).toBe('http://x/api/v1')
     })
+
+    it('has a contact email only when one is set', async () => {
+        vi.stubEnv('NEXT_PUBLIC_CONTACT_EMAIL', '')
+        expect((await loadEnv()).contactEmail).toBeNull()
+        vi.stubEnv('NEXT_PUBLIC_CONTACT_EMAIL', ' owner@example.com ')
+        expect((await loadEnv()).contactEmail).toBe('owner@example.com')
+    })
 })

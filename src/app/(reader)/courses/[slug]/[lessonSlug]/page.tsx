@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { CompleteButton } from '@/components/public/courses/CompleteButton'
 import { CourseOutlineNav } from '@/components/public/courses/CourseOutlineNav'
 import { LessonPager } from '@/components/public/courses/LessonPager'
 import { LessonVideo } from '@/components/public/courses/LessonVideo'
@@ -109,6 +110,11 @@ const LessonPage = async ({ params }: Props) => {
                     {outline}
                 </OutlineDrawer>
                 <LessonArticle lesson={lesson} />
+                <CompleteButton
+                    courseSlug={course.slug}
+                    lessonSlug={lesson.slug}
+                    lessonId={lesson.id}
+                />
                 <LessonPager course={course} currentSlug={lesson.slug} />
             </div>
         </div>

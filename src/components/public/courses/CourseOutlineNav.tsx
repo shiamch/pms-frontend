@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { lessonHref } from '@/lib/course-nav'
 import type { CourseDetail, OutlineLesson } from '@/types/course'
+import { LessonCheck } from './CourseProgress'
 
 const LessonLink = ({
     courseSlug,
@@ -17,7 +18,10 @@ const LessonLink = ({
         className="flex items-baseline justify-between gap-3 rounded-lg px-3 py-2 hover:bg-neutral-100 aria-[current=page]:bg-neutral-900 aria-[current=page]:text-white"
     >
         <span className="min-w-0 break-words">{lesson.title}</span>
-        <span className="shrink-0 text-xs opacity-60">{lesson.readingMinutes} min</span>
+        <span className="flex shrink-0 items-baseline gap-2 text-xs">
+            <LessonCheck courseSlug={courseSlug} lessonId={lesson.id} />
+            <span className="opacity-60">{lesson.readingMinutes} min</span>
+        </span>
     </Link>
 )
 

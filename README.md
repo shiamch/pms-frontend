@@ -7,7 +7,9 @@ Next.js app:
   found by Google, and every post gets an Open Graph share image.
 - **Free courses** (`/courses`, `/courses/[slug]`, `/courses/[slug]/[lessonSlug]`):
   server-rendered text lessons with an optional YouTube video, a course outline
-  (a drawer on phones) and previous / next links. No account is needed.
+  (a drawer on phones) and previous / next links. No account is needed to read.
+- **Student sign-in** (`/login`): readers can sign in with Google to mark lessons as
+  completed and see their progress. `/privacy` says what is stored.
 - **Admin panel** (`/admin`): only the owner can use it. You can write, edit, publish
   and delete posts in Markdown, and track personal expenses (`/admin/expenses`): a monthly
   dashboard, expenses with several items, recurring payments, budgets per category,
@@ -41,12 +43,13 @@ panel.
 
 ## Environment variables
 
-| Name                          | Used by                                                 | Example                        |
-| ----------------------------- | ------------------------------------------------------- | ------------------------------ |
-| `NEXT_PUBLIC_BACKEND_API_URL` | browser (admin)                                         | `http://localhost:5600/api/v1` |
-| `BACKEND_API_URL`             | Next server (public pages); falls back to the one above | `http://localhost:5600/api/v1` |
-| `NEXT_PUBLIC_SITE_URL`        | canonical, Open Graph and sitemap URLs                  | `http://localhost:5173`        |
-| `NEXT_PUBLIC_SITE_NAME`       | titles, header, share images                            | `Shiam Chowdhury`              |
+| Name                          | Used by                                                    | Example                        |
+| ----------------------------- | ---------------------------------------------------------- | ------------------------------ |
+| `NEXT_PUBLIC_BACKEND_API_URL` | browser (admin, students)                                  | `http://localhost:5600/api/v1` |
+| `BACKEND_API_URL`             | Next server (public pages); falls back to the one above    | `http://localhost:5600/api/v1` |
+| `NEXT_PUBLIC_SITE_URL`        | canonical, Open Graph and sitemap URLs                     | `http://localhost:5173`        |
+| `NEXT_PUBLIC_SITE_NAME`       | titles, header, share images                               | `Shiam Chowdhury`              |
+| `NEXT_PUBLIC_CONTACT_EMAIL`   | contact on `/privacy`; empty: "ask the owner of this site" | (empty)                        |
 
 `NEXT_PUBLIC_*` values are baked in at build time, so rebuild after you change them.
 
@@ -64,13 +67,14 @@ panel.
 ```
 src/
   app/
-    (public)/          public blog and course pages (Server Components)
+    (public)/          public blog, course, sign-in and privacy pages
     (reader)/          the lesson page, with a wider layout
     admin/             admin panel; (panel)/ holds the pages behind the sidebar
     opengraph-image.tsx, sitemap.ts, robots.ts
   components/
-    public/            header, footer, post cards, pagination, courses/ (cards,
-                       outline, video, lesson pager)
+    public/            header, footer, account menu, post cards, pagination,
+                       courses/ (cards, outline, video, lesson pager, progress,
+                       Complete button)
     admin/             shell, login form, blog list, blog editor, expenses/ (dashboard,
                        expense form, recurring, budget, categories and products)
   lib/
@@ -78,6 +82,8 @@ src/
     public-api.ts      cached server-side fetches for the public site
     public-courses.ts  the same for courses and lessons
     course-nav.ts      course and lesson links, previous / next
+    student/           student requests, the shared signed-in state and progress,
+                       sign-in links
     markdown/          safe Markdown renderer and description helper
     admin/             axios client, auth store, guard helpers, blog API,
                        expense API, taka and month helpers (Asia/Dhaka)
@@ -95,13 +101,16 @@ src/
   the backend rotates the refresh token.
 - Post and lesson content is Markdown rendered with raw HTML disabled and `rehype-sanitize`. The
   admin preview uses the same renderer.
+- Students have their own session, an `httpOnly` cookie that no admin route accepts.
+  Their name and progress load in the browser after the page, so cached pages are the
+  same for everyone.
 - Security headers on every response: CSP, `X-Frame-Options: DENY`, `nosniff`, a strict
   referrer policy and a permissions policy. The only frames allowed are
   `youtube-nocookie.com` videos.
-- Admin pages send `noindex`, and `robots.txt` disallows `/admin`. Admin code is never
-  loaded on public pages.
-- Login redirects only go back to `/admin/...` paths, so they can't be used as open
-  redirects.
+- Admin pages send `noindex`, and `robots.txt` disallows `/admin` and
+  `/login`. Admin code is never loaded on public pages.
+- Login redirects only go back to `/admin/...` paths, and student sign-in only to public
+  paths of this site, so they can't be used as open redirects.
 
 ## Caching
 

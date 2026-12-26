@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { env } from '@/lib/env'
+import { AccountMenu } from './AccountMenu'
 
 const linkClass = 'text-neutral-600 hover:text-neutral-900'
 
@@ -10,13 +11,14 @@ export const SiteHeader = () => (
             <Link href="/" className="truncate text-lg font-semibold tracking-tight">
                 {env.siteName}
             </Link>
-            <div className="flex shrink-0 gap-4">
+            <div className="flex shrink-0 items-center gap-4">
                 <Link href="/courses" className={linkClass}>
                     Courses
                 </Link>
                 <Link href="/blog" className={linkClass}>
                     Blog
                 </Link>
+                <AccountMenu />
             </div>
         </nav>
     </header>

@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { CourseOutlineNav } from '@/components/public/courses/CourseOutlineNav'
+import { CourseProgress } from '@/components/public/courses/CourseProgress'
 import { LoadError } from '@/components/public/LoadError'
 import { courseHref, flattenLessons, lessonHref } from '@/lib/course-nav'
 import { Markdown } from '@/lib/markdown/Markdown'
@@ -40,7 +41,8 @@ export const generateMetadata = async ({
 }
 
 const Lessons = ({ course }: { course: CourseDetail }) => {
-    const [first] = flattenLessons(course)
+    const lessons = flattenLessons(course)
+    const [first] = lessons
     if (!first) return <p className="text-neutral-600">Lessons coming soon</p>
     return (
         <>
@@ -50,6 +52,10 @@ const Lessons = ({ course }: { course: CourseDetail }) => {
             >
                 Start reading
             </Link>
+            <CourseProgress
+                courseSlug={course.slug}
+                lessonIds={lessons.map((lesson) => lesson.id)}
+            />
             <CourseOutlineNav course={course} />
         </>
     )
