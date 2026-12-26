@@ -2,15 +2,27 @@
 
 import { useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react'
 
+// Tailwind's `lg` breakpoint, where the outline moves beside the lesson.
+const WIDE_LAYOUT = '(min-width: 1024px)'
+
 /** Phone-sized screens: a button that slides the course outline in from the left. */
 export const OutlineDrawer = ({ children }: { children: ReactNode }) => {
     const dialog = useRef<HTMLDialogElement>(null)
     const close = () => dialog.current?.close()
 
-    // Pages you leave are only hidden (Activity), so an open drawer would stay open.
     useLayoutEffect(() => {
         const element = dialog.current
-        return () => element?.close()
+        // The wide layout hides the drawer, but an open modal would keep the page inert.
+        const wide = window.matchMedia(WIDE_LAYOUT)
+        const closeWhenWide = ({ matches }: { matches: boolean }) => {
+            if (matches) element?.close()
+        }
+        wide.addEventListener('change', closeWhenWide)
+        // Pages you leave are only hidden (Activity), so an open drawer would stay open.
+        return () => {
+            wide.removeEventListener('change', closeWhenWide)
+            element?.close()
+        }
     }, [])
 
     // Close after picking a lesson, or on a click on the backdrop.
