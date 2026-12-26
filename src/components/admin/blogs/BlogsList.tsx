@@ -5,6 +5,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Alert, Button, Empty, Grid, Pagination, Space, Spin, Table } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import { listBlogs } from '@/lib/admin/blogs-api'
 import { getErrorMessage } from '@/lib/admin/errors'
@@ -38,16 +39,12 @@ const columns: ColumnsType<Blog> = [
         render: (status: Blog['status']) => <StatusTag status={status} />,
     },
     {
-        title: 'Published',
-        dataIndex: 'publishedAt',
-        width: 140,
-        render: (date: string | null) => (date ? formatDate(date) : '—'),
-    },
-    {
         title: 'Updated',
         dataIndex: 'updatedAt',
         width: 140,
-        render: (date: string) => formatDate(date),
+        render: (date: string) => (
+            <span className="text-zinc-500">{formatDate(date)}</span>
+        ),
     },
     {
         title: 'Actions',
@@ -79,7 +76,16 @@ const EmptyState = ({ filtered }: { filtered: boolean }) => (
 /** Admin post list with search, status filter and pagination. Table on desktop, cards on phones. */
 export const BlogsList = () => {
     const screens = Grid.useBreakpoint()
-    const [q, setQ] = useState('')
+    const searchParams = useSearchParams()
+    const [q, setQ] = useState(() => searchParams.get('q') ?? '')
+
+    // The header search sends `?q=` here; pick it up when it changes.
+    const urlQ = searchParams.get('q') ?? ''
+    const [lastUrlQ, setLastUrlQ] = useState(urlQ)
+    if (lastUrlQ !== urlQ) {
+        setLastUrlQ(urlQ)
+        setQ(urlQ)
+    }
     const [status, setStatus] = useState<StatusFilter>('all')
     const [page, setPage] = useState(1)
     const debouncedQ = useDebouncedValue(q.trim(), 400)
@@ -121,14 +127,16 @@ export const BlogsList = () => {
         if (blogs.length === 0) return <EmptyState filtered={filtered} />
         if (screens.md) {
             return (
-                <Table<Blog>
-                    rowKey="id"
-                    columns={columns}
-                    dataSource={blogs}
-                    loading={query.isFetching}
-                    pagination={false}
-                    scroll={{ x: 760 }}
-                />
+                <div className="overflow-hidden rounded-lg border border-zinc-200 [&_th]:!text-[11px] [&_th]:!font-semibold [&_th]:uppercase [&_th]:tracking-[0.06em]">
+                    <Table<Blog>
+                        rowKey="id"
+                        columns={columns}
+                        dataSource={blogs}
+                        loading={query.isFetching}
+                        pagination={false}
+                        scroll={{ x: 640 }}
+                    />
+                </div>
             )
         }
         return <BlogCardList blogs={blogs} />
