@@ -1,6 +1,6 @@
 'use client'
 
-import { EditOutlined, PlusOutlined } from '@ant-design/icons'
+import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import {
     Alert,
@@ -206,7 +206,12 @@ export const CoursesList = () => {
                         { value: 'published', label: 'Published' },
                     ]}
                 />
-                <Link href="/admin/courses/new" className="sm:ml-auto">
+                <Link href="/admin/courses/trash" className="sm:ml-auto">
+                    <Button icon={<DeleteOutlined />} block>
+                        Trash
+                    </Button>
+                </Link>
+                <Link href="/admin/courses/new">
                     <NewCourseButton block />
                 </Link>
             </div>

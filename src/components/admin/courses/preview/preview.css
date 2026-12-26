@@ -1,0 +1,18 @@
+/*
+ * The preview sits inside antd's app wrapper, whose link and text styles are in no
+ * CSS layer and so beat every Tailwind class. This puts the site's own styles back.
+ */
+.site-preview {
+    color: var(--foreground);
+    font-family: var(--font-sans), system-ui, sans-serif;
+    font-size: 1rem;
+    line-height: 1.5;
+}
+
+.site-preview.site-preview a {
+    color: revert-layer;
+    background-color: revert-layer;
+    text-decoration: revert-layer;
+    outline: revert-layer;
+    transition: revert-layer;
+}

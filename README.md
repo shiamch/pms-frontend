@@ -15,6 +15,10 @@ Next.js app:
   dashboard, expenses with several items, recurring payments, budgets per category,
   and the categories and products they use. Money is shown in taka and sent to the
   backend in poisha.
+- **Course editing** (`/admin/courses`): publish, unpublish, move or trash several lessons
+  at once, and preview a course or lesson with its drafts or as visitors see it now.
+  Deleted courses, sections and lessons wait in the trash (`/admin/courses/trash`) with
+  their student progress until you restore them or delete them forever.
 
 Every page is mobile responsive.
 
@@ -69,7 +73,8 @@ src/
   app/
     (public)/          public blog, course, sign-in and privacy pages
     (reader)/          the lesson page, with a wider layout
-    admin/             admin panel; (panel)/ holds the pages behind the sidebar
+    admin/             admin panel; (panel)/ holds the pages behind the sidebar,
+                       (preview)/ the course and lesson previews
     opengraph-image.tsx, sitemap.ts, robots.ts
   components/
     public/            header, footer, account menu, post cards, pagination,
@@ -115,18 +120,18 @@ src/
 
 ## Caching
 
-Public data is cached with `'use cache'` + `cacheLife('minutes')`. Saving in the admin panel does
-not clear it, so a change to a post, course or lesson appears on the site and in the sitemap like this:
+Public data is cached with `'use cache'` + `cacheLife('minutes')`. After every save, publish,
+unpublish or delete of a post, course or lesson, the admin panel calls `POST /admin/revalidate`.
+That drops the cached pages, so the next visitor waits for a new one and never gets the old one. It
+needs the admin's access token.
 
-- For the first minute after a page was made, everyone gets that copy.
-- After that minute, the next visitor may still get the old copy, while a new one is made in the
-  background. Visitors after that get the new one. So the change waits for a visit, not only for time.
-- A copy that is an hour old is no longer used: the next visitor waits for a new one. After a quiet
-  spell, the first visitor can therefore see a page that is up to an hour old.
-- Someone already browsing the site may keep a page they loaded for up to five minutes.
-
-**Unpublishing works the same way.** The page stays readable until it has been made again, so do not
-count on it to hide something at once.
+- Someone already browsing the site may keep a page they loaded for up to five minutes, also
+  after it is unpublished.
+- The refresh reaches only the Next.js process that was called. Running more than one needs a
+  shared cache handler.
+- If the refresh fails, the change is still saved and the admin panel says so. The site then
+  catches up by itself: a page older than a minute is made again after the next visit, and one
+  older than an hour is no longer used.
 
 A failed backend call is cached for only a few seconds.
 

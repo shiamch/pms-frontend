@@ -33,6 +33,7 @@ import type { User } from '@/types/user'
 import { confirmLeave, useUnsavedStore } from '@/lib/admin/unsaved-store'
 import content from '@/content/admin.json'
 import { activeMenuKey, adminMenuGroups } from './menu'
+import { SiteRefreshNotice } from './SiteRefreshNotice'
 
 const { Header, Sider, Content } = Layout
 
@@ -229,6 +230,7 @@ export const AdminShell = ({ children }: { children: ReactNode }) => {
 
     return (
         <Layout style={{ minHeight: '100vh' }}>
+            <SiteRefreshNotice />
             {isDesktop && (
                 <Sider
                     theme="light"

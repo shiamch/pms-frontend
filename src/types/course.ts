@@ -59,3 +59,23 @@ export type PublicLesson = Omit<
     LessonDetail,
     'courseId' | 'sectionId' | 'position' | 'status'
 >
+
+export type TrashType = 'course' | 'section' | 'lesson'
+
+/** Points at one thing in the trash. */
+export interface TrashRef {
+    type: TrashType
+    id: number
+}
+
+/** One thing that was moved to the trash, with whatever went along with it. */
+export interface TrashItem extends TrashRef {
+    title: string
+    courseId: number
+    courseTitle: string
+    /** Restoring it makes something public at once. */
+    willBePublic: boolean
+    /** Items in it with a trash row of their own; deleting it forever takes them too. */
+    separateItems: number
+    deletedAt: string
+}

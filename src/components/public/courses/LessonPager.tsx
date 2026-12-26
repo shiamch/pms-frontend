@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { lessonHref, neighbours } from '@/lib/course-nav'
+import { neighbours, type CourseLinks } from '@/lib/course-nav'
 import type { CourseDetail } from '@/types/course'
 
 const linkClass =
@@ -9,23 +9,25 @@ const linkClass =
 export const LessonPager = ({
     course,
     currentSlug,
+    links,
 }: {
     course: CourseDetail
     currentSlug: string
+    links: CourseLinks
 }) => {
     const { previous, next } = neighbours(course, currentSlug)
     if (!previous && !next) return null
     return (
         <nav aria-label="Lessons" className="mt-10 grid gap-3 sm:grid-cols-2">
             {previous && (
-                <Link href={lessonHref(course.slug, previous.slug)} className={linkClass}>
+                <Link href={links.lesson(previous)} className={linkClass}>
                     <span className="block text-xs text-neutral-500">← Previous</span>
                     {previous.title}
                 </Link>
             )}
             {next && (
                 <Link
-                    href={lessonHref(course.slug, next.slug)}
+                    href={links.lesson(next)}
                     className={`${linkClass} text-right sm:col-start-2`}
                 >
                     <span className="block text-xs text-neutral-500">Next →</span>

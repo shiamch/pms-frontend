@@ -8,27 +8,44 @@ import {
     PlusOutlined,
 } from '@ant-design/icons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Alert, Button, Card, Input, Popconfirm, Select, Space } from 'antd'
+import {
+    Alert,
+    App,
+    Button,
+    Card,
+    Checkbox,
+    Input,
+    Popconfirm,
+    Select,
+    Space,
+} from 'antd'
 import { isAxiosError } from 'axios'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
     addSection,
+    bulkLessons,
     deleteLesson,
     deleteSection,
     renameSection,
     saveOutline,
+    type BulkAction,
 } from '@/lib/admin/courses-api'
 import { getErrorMessage } from '@/lib/admin/errors'
+import { flattenLessons } from '@/lib/course-nav'
 import type { CourseDetail, OutlineLesson, OutlineSection } from '@/types/course'
 import { StatusTag } from '../blogs/StatusTag'
+import { BulkBar, selectedText } from './BulkBar'
+import { draftKeys, readDraft } from './draft-store'
 import { guardLeave } from './guard-leave'
 import {
     moveLesson,
+    moveLessonsToSection,
     moveLessonToSection,
     moveSection,
     type MoveDirection,
 } from './outline-moves'
+import { useTrashedMessage } from './use-trashed-message'
 
 /** Runs one change to the outline. `onDone` is called only if it succeeds. */
 type Run = (action: () => Promise<unknown>, onDone?: () => void) => void
@@ -42,13 +59,28 @@ interface OutlineControls {
     busy: boolean
     run: Run
     /** Saves a new order of sections and lessons. */
-    reorder: (next: OutlineSection[]) => void
+    reorder: (next: OutlineSection[], onDone?: () => void) => void
+    /** Publishes, unpublishes or trashes lessons, all or none. */
+    bulk: (action: BulkAction, lessonIds: number[], onDone?: () => void) => void
+    /** Ids of the selected lessons. */
+    selected: number[]
+    select: (lessonIds: number[], on: boolean) => void
 }
 
 const outlineError = (err: unknown) =>
     isAxiosError(err) && err.response?.status === 409
         ? 'The outline changed. Reload and try again.'
         : getErrorMessage(err)
+
+/** Names the lessons with unsaved text, which could not be saved after a status change. */
+const unsavedProblem = (lessons: OutlineLesson[]) => {
+    const names = lessons
+        .filter(({ id }) => readDraft(draftKeys.lesson(id)))
+        .map(({ title }) => `“${title}”`)
+    return names.length > 0
+        ? `Open and save or discard your unsaved text first: ${names.join(', ')}.`
+        : null
+}
 
 const MoveButtons = ({
     label,
@@ -93,9 +125,9 @@ const DeleteButton = ({
     onConfirm: () => void
 }) => (
     <Popconfirm
-        title={`Delete “${title}”?`}
+        title={`Move “${title}” to trash?`}
         description={warning}
-        okText="Delete"
+        okText="Move to trash"
         okButtonProps={{ danger: true }}
         onConfirm={onConfirm}
     >
@@ -112,15 +144,25 @@ const LessonRow = ({
     busy,
     run,
     reorder,
+    bulk,
+    selected,
+    select,
 }: OutlineControls & {
     lesson: OutlineLesson
     index: number
     section: OutlineSection
 }) => {
     const others = sections.filter((item) => item.id !== section.id)
+    const showTrashed = useTrashedMessage()
+    const published = lesson.status === 'published'
     return (
         <li className="flex flex-col gap-2 border-b border-zinc-100 py-2 last:border-0 sm:flex-row sm:items-center">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                <Checkbox
+                    aria-label={`Select lesson ${lesson.title}`}
+                    checked={selected.includes(lesson.id)}
+                    onChange={(event) => select([lesson.id], event.target.checked)}
+                />
                 <Link
                     href={`/admin/courses/${courseId}/lessons/${lesson.id}/edit`}
                     onClick={guardLeave}
@@ -131,6 +173,13 @@ const LessonRow = ({
                 <StatusTag status={lesson.status} />
             </div>
             <Space wrap>
+                <Button
+                    aria-label={`${published ? 'Unpublish' : 'Publish'} lesson ${lesson.title}`}
+                    disabled={busy}
+                    onClick={() => bulk(published ? 'unpublish' : 'publish', [lesson.id])}
+                >
+                    {published ? 'Unpublish' : 'Publish'}
+                </Button>
                 {others.length > 0 && (
                     <Select<number>
                         aria-label={`Move lesson ${lesson.title} to section`}
@@ -159,9 +208,17 @@ const LessonRow = ({
                 <DeleteButton
                     label={`Delete lesson ${lesson.title}`}
                     title={lesson.title}
-                    warning="Student progress on it is deleted too."
+                    warning="You can restore it, with student progress."
                     busy={busy}
-                    onConfirm={() => run(() => deleteLesson(lesson.id))}
+                    onConfirm={() =>
+                        run(
+                            () => deleteLesson(lesson.id),
+                            () =>
+                                showTrashed('Lesson moved to trash', [
+                                    { type: 'lesson', id: lesson.id },
+                                ]),
+                        )
+                    }
                 />
             </Space>
         </li>
@@ -228,11 +285,23 @@ const SectionCard = ({
     index,
     ...controls
 }: OutlineControls & { section: OutlineSection; index: number }) => {
-    const { courseId, sections, busy, run, reorder } = controls
+    const { courseId, sections, busy, run, reorder, selected, select } = controls
+    const showTrashed = useTrashedMessage()
+    const ids = section.lessons.map((lesson) => lesson.id)
+    const chosen = ids.filter((id) => selected.includes(id)).length
     return (
         <Card size="small">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <SectionTitle section={section} busy={busy} run={run} />
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <Checkbox
+                        aria-label={`Select all lessons in ${section.title}`}
+                        disabled={ids.length === 0}
+                        checked={ids.length > 0 && chosen === ids.length}
+                        indeterminate={chosen > 0 && chosen < ids.length}
+                        onChange={(event) => select(ids, event.target.checked)}
+                    />
+                    <SectionTitle section={section} busy={busy} run={run} />
+                </div>
                 <Space>
                     <MoveButtons
                         label={`section ${section.title}`}
@@ -246,9 +315,17 @@ const SectionCard = ({
                     <DeleteButton
                         label={`Delete section ${section.title}`}
                         title={section.title}
-                        warning="This also deletes its lessons and student progress."
+                        warning="Its lessons go too. You can restore it, with student progress."
                         busy={busy}
-                        onConfirm={() => run(() => deleteSection(section.id))}
+                        onConfirm={() =>
+                            run(
+                                () => deleteSection(section.id),
+                                () =>
+                                    showTrashed('Section moved to trash', [
+                                        { type: 'section', id: section.id },
+                                    ]),
+                            )
+                        }
                     />
                 </Space>
             </div>
@@ -325,7 +402,7 @@ const StaleAlert = ({ saved, onReload }: { saved: boolean; onReload: () => void 
         }
         // Reloads here, not the whole page, so unsaved course details stay.
         action={<Button onClick={onReload}>Reload outline</Button>}
-        className="mb-3"
+        className="!mb-3"
     />
 )
 
@@ -344,7 +421,17 @@ export const CourseOutline = ({
 }) => {
     const queryClient = useQueryClient()
     const [error, setError] = useState<string | null>(null)
+    const [picked, setPicked] = useState<number[]>([])
+    const showTrashed = useTrashedMessage()
+    const { message } = App.useApp()
+    const headingRef = useRef<HTMLHeadingElement>(null)
     const courseKey = ['course', course.id]
+    const lessons = flattenLessons(course)
+    // Only lessons that are still here, in outline order.
+    const selected = lessons.map(({ id }) => id).filter((id) => picked.includes(id))
+    const clear = () => setPicked([])
+    const hiddenUntilPublished =
+        course.status === 'draft' && lessons.some(({ status }) => status === 'published')
 
     /** An older response that is still on its way must not put the old order back. */
     const cacheSaved = async (saved: CourseDetail) => {
@@ -364,6 +451,7 @@ export const CourseOutline = ({
                     ? cacheSaved(saved)
                     : queryClient.invalidateQueries({ queryKey: courseKey }),
                 queryClient.invalidateQueries({ queryKey: ['courses'] }),
+                queryClient.invalidateQueries({ queryKey: ['trash'] }),
             ]),
     })
 
@@ -379,18 +467,100 @@ export const CourseOutline = ({
                 },
                 { onSuccess: onDone },
             ),
-        reorder: (next) => mutation.mutate(() => saveOutline(course.id, next)),
+        reorder: (next, onDone) =>
+            mutation.mutate(() => saveOutline(course.id, next), { onSuccess: onDone }),
+        bulk: (action, lessonIds, onDone) => {
+            const problem =
+                action === 'trash'
+                    ? null
+                    : unsavedProblem(lessons.filter(({ id }) => lessonIds.includes(id)))
+            if (problem) {
+                setError(problem)
+                return
+            }
+            mutation.mutate(
+                async () => {
+                    const saved = await bulkLessons(course.id, action, lessonIds)
+                    // Edits based on the cached version would be refused.
+                    for (const id of lessonIds)
+                        queryClient.removeQueries({ queryKey: ['lesson', id] })
+                    return saved
+                },
+                { onSuccess: onDone },
+            )
+        },
+        selected,
+        select: (ids, on) =>
+            setPicked((current) => [
+                ...current.filter((id) => !ids.includes(id)),
+                ...(on ? ids : []),
+            ]),
     }
+
+    /** After a bulk change: the bar goes away, so the focus needs another place. */
+    const finish = (ids: number[], text?: string) => {
+        controls.select(ids, false)
+        headingRef.current?.focus({ preventScroll: true })
+        if (text) message.success(text)
+    }
+
+    const trashSelected = () =>
+        controls.bulk('trash', selected, () => {
+            finish(selected)
+            showTrashed(
+                'Lessons moved to trash',
+                selected.map((id) => ({ type: 'lesson', id })),
+            )
+        })
 
     return (
         <section aria-labelledby="outline-heading" className="mt-8 pb-20 md:pb-0">
-            <h2 id="outline-heading" className="mt-0 mb-3 text-lg font-semibold">
+            <h2
+                id="outline-heading"
+                ref={headingRef}
+                tabIndex={-1}
+                className="mt-0 mb-3 text-lg font-semibold outline-none"
+            >
                 Outline
             </h2>
-            {error && <Alert type="error" showIcon title={error} className="mb-3" />}
+            <p role="status" className="sr-only">
+                {selected.length > 0 && selectedText(selected.length)}
+            </p>
+            {error && <Alert type="error" showIcon title={error} className="!mb-3" />}
             {outOfDate && !mutation.isPending && (
                 <StaleAlert saved={mutation.isSuccess} onReload={onReload} />
             )}
+            {hiddenUntilPublished && (
+                <Alert
+                    type="info"
+                    showIcon
+                    title="This course is a draft. Visitors see its published lessons only once the course is published."
+                    className="!mb-3"
+                />
+            )}
+            <BulkBar
+                count={selected.length}
+                sections={course.sections}
+                busy={controls.busy}
+                onPublish={() =>
+                    controls.bulk('publish', selected, () =>
+                        finish(selected, 'Lessons published'),
+                    )
+                }
+                onUnpublish={() =>
+                    controls.bulk('unpublish', selected, () =>
+                        finish(selected, 'Lessons unpublished'),
+                    )
+                }
+                onMove={(sectionId) =>
+                    controls.reorder(
+                        moveLessonsToSection(course.sections, selected, sectionId),
+                        () => finish(selected, 'Lessons moved'),
+                    )
+                }
+                onTrash={trashSelected}
+                onClear={clear}
+            />
             <div className="flex flex-col gap-3">
                 {course.sections.map((section, index) => (
                     <SectionCard

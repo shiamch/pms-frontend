@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { CourseDetail, OutlineLesson } from '@/types/course'
-import { courseHref, flattenLessons, lessonHref, neighbours } from './course-nav'
+import {
+    asVisitor,
+    courseHref,
+    flattenLessons,
+    lessonHref,
+    neighbours,
+    publicLinks,
+} from './course-nav'
 
 const lesson = (id: number, slug: string): OutlineLesson => ({
     id,
@@ -25,6 +32,28 @@ describe('course links', () => {
         expect(lessonHref('কোর্স', 'পাঠ')).toBe(
             `/courses/${encodeURIComponent('কোর্স')}/${encodeURIComponent('পাঠ')}`,
         )
+    })
+
+    it('lead to the public pages', () => {
+        const links = publicLinks('node')
+        expect(links.course).toBe('/courses/node')
+        expect(links.lesson(lesson(1, 'a'))).toBe('/courses/node/a')
+    })
+})
+
+describe('asVisitor', () => {
+    it('leaves out drafts and the sections they leave empty', () => {
+        const draft = { ...lesson(4, 'd'), status: 'draft' as const }
+        const [first, second] = course.sections
+        const withDrafts = {
+            ...course,
+            sections: [
+                { ...first, lessons: [draft, ...first.lessons] },
+                { ...second, lessons: [draft] },
+            ],
+        }
+        expect(asVisitor(withDrafts).sections).toEqual([first])
+        expect(withDrafts.sections).toHaveLength(2)
     })
 })
 
