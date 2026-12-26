@@ -11,7 +11,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Card, Input, Popconfirm, Select, Space } from 'antd'
 import { isAxiosError } from 'axios'
 import Link from 'next/link'
-import { useState, type MouseEvent } from 'react'
+import { useState } from 'react'
 import {
     addSection,
     deleteLesson,
@@ -20,9 +20,9 @@ import {
     saveOutline,
 } from '@/lib/admin/courses-api'
 import { getErrorMessage } from '@/lib/admin/errors'
-import { confirmLeave } from '@/lib/admin/unsaved-store'
 import type { CourseDetail, OutlineLesson, OutlineSection } from '@/types/course'
 import { StatusTag } from '../blogs/StatusTag'
+import { guardLeave } from './guard-leave'
 import {
     moveLesson,
     moveLessonToSection,
@@ -49,10 +49,6 @@ const outlineError = (err: unknown) =>
     isAxiosError(err) && err.response?.status === 409
         ? 'The outline changed. Reload and try again.'
         : getErrorMessage(err)
-
-const guardLeave = (event: MouseEvent) => {
-    if (!confirmLeave()) event.preventDefault()
-}
 
 const MoveButtons = ({
     label,
