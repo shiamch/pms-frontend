@@ -1,13 +1,8 @@
-import Link from 'next/link'
+import { NotFoundMessage } from '@/components/public/NotFoundMessage'
 
+/** Shown for an unknown or unpublished post. */
 const PostNotFound = () => (
-    <div className="py-12 text-center">
-        <h1 className="text-2xl font-bold">Post not found</h1>
-        <p className="mt-2 text-neutral-600">It may have been moved or unpublished.</p>
-        <Link href="/blog" className="mt-6 inline-block font-medium hover:underline">
-            ← Back to blog
-        </Link>
-    </div>
+    <NotFoundMessage title="লেখাটা পাওয়া যায়নি" href="/blog" back="সব লেখা দেখুন" />
 )
 
 export default PostNotFound

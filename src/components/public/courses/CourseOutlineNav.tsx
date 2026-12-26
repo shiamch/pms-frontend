@@ -1,9 +1,10 @@
 import Link from 'next/link'
+import { bnNumber } from '@/lib/bangla'
 import type { CourseLinks } from '@/lib/course-nav'
 import type { CourseDetail, OutlineLesson } from '@/types/course'
 import { LessonCheck } from './CourseProgress'
 
-const LessonLink = ({
+const OutlineLink = ({
     href,
     lesson,
     current,
@@ -17,12 +18,12 @@ const LessonLink = ({
     <Link
         href={href}
         aria-current={current ? 'page' : undefined}
-        className="flex items-baseline justify-between gap-3 rounded-lg px-3 py-2 hover:bg-neutral-100 aria-[current=page]:bg-neutral-900 aria-[current=page]:text-white"
+        className="flex min-h-11 items-center gap-2.5 rounded-[9px] px-3 py-1.5 leading-snug hover:bg-tint aria-[current=page]:bg-brand-soft aria-[current=page]:font-semibold aria-[current=page]:text-brand-dark"
     >
-        <span className="min-w-0 break-words">{lesson.title}</span>
-        <span className="flex shrink-0 items-baseline gap-2 text-xs">
-            {progressOf && <LessonCheck courseSlug={progressOf} lessonId={lesson.id} />}
-            <span className="opacity-60">{lesson.readingMinutes} min</span>
+        <span className="min-w-0 flex-1 break-words">{lesson.title}</span>
+        {progressOf && <LessonCheck courseSlug={progressOf} lessonId={lesson.id} />}
+        <span className="shrink-0 text-sm font-normal text-muted">
+            {bnNumber(lesson.readingMinutes)} মি.
         </span>
     </Link>
 )
@@ -42,14 +43,16 @@ export const CourseOutlineNav = ({
     links: CourseLinks
     showProgress: boolean
 }) => (
-    <nav aria-label="Course outline" className="space-y-5 text-sm">
+    <nav aria-label="সব lesson" className="space-y-4">
         {course.sections.map((section) => (
             <div key={section.id}>
-                <p className="mb-1 px-3 font-semibold break-words">{section.title}</p>
+                <p className="mb-1 px-3 text-[0.9375rem] font-semibold break-words text-muted">
+                    {section.title}
+                </p>
                 <ul>
                     {section.lessons.map((lesson) => (
                         <li key={lesson.id}>
-                            <LessonLink
+                            <OutlineLink
                                 href={links.lesson(lesson)}
                                 progressOf={showProgress ? course.slug : undefined}
                                 lesson={lesson}

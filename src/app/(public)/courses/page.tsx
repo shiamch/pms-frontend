@@ -1,56 +1,83 @@
 import type { Metadata } from 'next'
-import { Suspense } from 'react'
-import { CourseCard } from '@/components/public/courses/CourseCard'
+import { Suspense, type ReactNode } from 'react'
+import { CourseGrid } from '@/components/public/courses/CourseCard'
+import { ListPage } from '@/components/public/ListPage'
 import { LoadError } from '@/components/public/LoadError'
 import { Pagination } from '@/components/public/Pagination'
+import { SearchForm } from '@/components/public/SearchForm'
 import { listPublishedCourses } from '@/lib/public-courses'
+import { firstParam, toPage } from '@/lib/search-params'
 
 /** Metadata of the course list. */
 export const metadata: Metadata = {
-    title: 'Courses',
+    title: 'সব course',
     alternates: { canonical: '/courses' },
 }
 
-const toPage = (value: string | string[] | undefined) => {
-    const n = Number(Array.isArray(value) ? value[0] : value)
-    return Number.isInteger(n) && n > 0 ? n : 1
-}
-
-const Results = async ({ searchParams }: PageProps<'/courses'>) => {
-    const page = toPage((await searchParams).page)
-    const result = await listPublishedCourses({ page })
+const Results = async ({ page, q }: { page: number; q: string }) => {
+    const result = await listPublishedCourses({ page, q })
 
     if (!result)
         return (
-            <LoadError message="Couldn't load courses right now. Please try again later." />
+            <LoadError message="Course-গুলো এখন আনা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।" />
         )
     if (result.data.length === 0)
-        return <p className="text-neutral-600">No courses yet.</p>
+        return (
+            <p>{q ? `“${q}”-এর সাথে মেলে এমন course নেই।` : 'এখনো কোনো course নেই।'}</p>
+        )
 
     return (
         <>
-            <div className="space-y-6">
-                {result.data.map((course) => (
-                    <CourseCard key={course.id} course={course} />
-                ))}
+            <CourseGrid courses={result.data} />
+            <div className="mt-8">
+                <Pagination
+                    basePath="/courses"
+                    page={page}
+                    totalPages={Math.ceil(result.total / result.perPage)}
+                    q={q}
+                />
             </div>
-            <Pagination
-                basePath="/courses"
-                page={page}
-                totalPages={Math.ceil(result.total / result.perPage)}
-            />
         </>
     )
 }
 
-/** `/courses`: published courses, newest first. */
+const Page = ({ q, children }: { q?: string; children: ReactNode }) => (
+    <ListPage
+        title="সব course"
+        search={
+            <SearchForm
+                action="/courses"
+                label="Course খুঁজুন"
+                placeholder="যেমন: JavaScript"
+                q={q}
+            />
+        }
+    >
+        {children}
+    </ListPage>
+)
+
+const FoundCourses = async ({ searchParams }: PageProps<'/courses'>) => {
+    const params = await searchParams
+    const q = firstParam(params.q)?.trim() ?? ''
+    return (
+        <Page q={q}>
+            <Results page={toPage(params.page)} q={q} />
+        </Page>
+    )
+}
+
+/** `/courses`: published courses, newest first, with a search. */
 const CoursesPage = (props: PageProps<'/courses'>) => (
-    <>
-        <h1 className="mb-6 text-3xl font-bold tracking-tight">Courses</h1>
-        <Suspense fallback={<p className="text-neutral-500">Loading courses…</p>}>
-            <Results {...props} />
-        </Suspense>
-    </>
+    <Suspense
+        fallback={
+            <Page>
+                <p className="text-muted">Course আসছে…</p>
+            </Page>
+        }
+    >
+        <FoundCourses {...props} />
+    </Suspense>
 )
 
 export default CoursesPage

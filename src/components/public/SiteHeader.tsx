@@ -1,25 +1,29 @@
 import Link from 'next/link'
 import { env } from '@/lib/env'
 import { AccountMenu } from './AccountMenu'
+import { Container } from './Container'
 
-const linkClass = 'text-neutral-600 hover:text-neutral-900'
+const linkClass = 'py-2.5 font-medium hover:text-brand'
 
 /** Top bar of the public site. The admin preview leaves the student's account out. */
 export const SiteHeader = ({ account = true }: { account?: boolean }) => (
-    <header className="border-b border-neutral-200">
-        <nav className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-4">
-            <Link href="/" className="truncate text-lg font-semibold tracking-tight">
-                {env.siteName}
-            </Link>
-            <div className="flex shrink-0 items-center gap-4">
+    <header className="border-b border-line bg-white">
+        <Container>
+            <nav aria-label="প্রধান" className="flex min-h-19 items-center gap-3 sm:gap-7">
+                <Link
+                    href="/"
+                    className="mr-auto truncate font-bold tracking-tight hover:text-brand sm:text-xl"
+                >
+                    {env.siteName}
+                </Link>
                 <Link href="/courses" className={linkClass}>
-                    Courses
+                    কোর্স
                 </Link>
                 <Link href="/blog" className={linkClass}>
-                    Blog
+                    ব্লগ
                 </Link>
                 {account && <AccountMenu />}
-            </div>
-        </nav>
+            </nav>
+        </Container>
     </header>
 )

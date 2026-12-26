@@ -16,7 +16,7 @@ const Player = ({ videoId, title }: { videoId: string; title: string }) => {
     return (
         <div
             ref={followVisibility}
-            className="mb-8 aspect-video overflow-hidden rounded-lg bg-neutral-900"
+            className="mb-8 aspect-video overflow-hidden rounded-xl bg-ink"
         >
             {shown && (
                 <iframe

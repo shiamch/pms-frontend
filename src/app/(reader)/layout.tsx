@@ -1,13 +1,16 @@
 import { SiteFooter } from '@/components/public/SiteFooter'
+import { SiteFrame } from '@/components/public/SiteFrame'
 import { SiteHeader } from '@/components/public/SiteHeader'
 import { StudentProvider } from '@/lib/student/StudentProvider'
 
-/** Like the public layout, but wide enough for an outline beside the lesson. */
+/** The lesson page. A group of its own, so the drawer and player state stay apart. */
 const ReaderLayout = ({ children }: LayoutProps<'/'>) => (
     <StudentProvider>
-        <SiteHeader />
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
-        <SiteFooter />
+        <SiteFrame>
+            <SiteHeader />
+            <main className="flex flex-1 flex-col">{children}</main>
+            <SiteFooter />
+        </SiteFrame>
     </StudentProvider>
 )
 

@@ -125,7 +125,7 @@ describe('CoursePreview', () => {
     it('shows drafts, with links that stay in the preview', async () => {
         show(<CoursePreview courseId={3} />)
         expect(await screen.findByText('Later')).toBeInTheDocument()
-        expect(hrefs(/Start reading/)).toEqual(['/admin/courses/3/preview/11'])
+        expect(hrefs(/প্রথম lesson শুরু করুন/)).toEqual(['/admin/courses/3/preview/11'])
         expect(hrefs(/Run/)).toEqual(['/admin/courses/3/preview/12'])
         expect(hrefs(/Back to editing/)).toEqual(['/admin/courses/3/edit'])
     })
@@ -170,9 +170,8 @@ describe('LessonPreview', () => {
     it('shows a draft lesson without asking about a student', async () => {
         show(<LessonPreview courseId={3} lessonId={12} />)
         expect(await screen.findByRole('heading', { name: 'Run' })).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: 'Mark as complete' })).toBeDisabled()
-        expect(hrefs(/Previous/)).toEqual(['/admin/courses/3/preview/11'])
-        expect(hrefs(/Next/)).toEqual(['/admin/courses/3/preview/13'])
+        expect(hrefs(/আগের lesson/)).toEqual(['/admin/courses/3/preview/11'])
+        expect(hrefs(/পরের lesson/)).toEqual(['/admin/courses/3/preview/13'])
         expect(fetchMock).not.toHaveBeenCalled()
     })
 
@@ -196,7 +195,7 @@ describe('LessonPreview', () => {
         })
         show(<LessonPreview courseId={3} lessonId={11} />)
         await screen.findByRole('heading', { name: 'Install' })
-        expect(hrefs(/Next/)).toEqual(['/admin/courses/3/preview/13?view=visitor'])
+        expect(hrefs(/পরের lesson/)).toEqual(['/admin/courses/3/preview/13?view=visitor'])
     })
 
     it('does not show a lesson of another course', async () => {

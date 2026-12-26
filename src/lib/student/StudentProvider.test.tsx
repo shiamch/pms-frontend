@@ -184,4 +184,21 @@ describe('StudentProvider', () => {
         await act(async () => rerender(<StudentProvider>b</StudentProvider>))
         expect(fetchMock).toHaveBeenCalledTimes(1)
     })
+
+    it('shows a new sign-in over a lookup that is still running', async () => {
+        let answer: (response: Response) => void = () => {}
+        stubStudentBackend({
+            'GET /self': () => new Promise<Response>((resolve) => (answer = resolve)),
+            'GET /courses/a/progress': completed(7),
+            'GET /courses/constructor/progress': completed(),
+        })
+        await load()
+        const { signedIn } = await import('./StudentProvider')
+
+        act(() => signedIn(testStudent))
+        await act(async () => answer(Response.json({ student: null })))
+
+        const [first] = await screen.findAllByText(`a ${testStudent.name} [7]`)
+        expect(first).toBeInTheDocument()
+    })
 })

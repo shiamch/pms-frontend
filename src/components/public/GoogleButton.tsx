@@ -1,13 +1,21 @@
+import type { ReactNode } from 'react'
 import { googleSignInUrl } from '@/lib/student/student-api'
+import { secondaryButton } from './styles'
 
 /** Link that starts the Google sign-in and comes back to `returnTo`. */
-export const GoogleButton = ({ returnTo }: { returnTo: string }) => (
+export const GoogleButton = ({
+    returnTo,
+    children,
+}: {
+    returnTo: string
+    children: ReactNode
+}) => (
     // A plain link: the backend answers with a redirect to Google.
     <a
         href={googleSignInUrl(returnTo)}
-        className="inline-flex items-center gap-3 rounded-lg border border-neutral-300 px-4 py-2 font-medium hover:bg-neutral-100"
+        className={`${secondaryButton} min-h-13.5 w-full gap-3 text-lg`}
     >
-        <svg aria-hidden viewBox="0 0 48 48" className="size-5">
+        <svg aria-hidden viewBox="0 0 48 48" className="size-5.5">
             <path
                 fill="#EA4335"
                 d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
@@ -25,6 +33,6 @@ export const GoogleButton = ({ returnTo }: { returnTo: string }) => (
                 d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
             />
         </svg>
-        Sign in with Google
+        {children}
     </a>
 )

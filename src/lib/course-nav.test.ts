@@ -5,8 +5,10 @@ import {
     courseHref,
     flattenLessons,
     lessonHref,
+    lessonNav,
     neighbours,
     publicLinks,
+    resumeAt,
 } from './course-nav'
 
 const lesson = (id: number, slug: string): OutlineLesson => ({
@@ -81,5 +83,45 @@ describe('neighbours', () => {
 
     it('has no neighbours for a lesson outside the outline', () => {
         expect(slugs('missing')).toEqual([null, null])
+    })
+})
+
+describe('lessonNav', () => {
+    it('links to the lessons around and to the course', () => {
+        expect(lessonNav(course, 'c', publicLinks('node'))).toEqual({
+            previous: { title: 'b', href: '/courses/node/b' },
+            next: null,
+            courseHref: '/courses/node',
+        })
+    })
+})
+
+describe('resumeAt', () => {
+    const lessons = ['a', 'b', 'c', 'd'].map((slug, index) => lesson(index + 1, slug))
+    const at = (...completed: number[]) => {
+        const result = resumeAt(lessons, new Set(completed))
+        return [result?.lesson.slug, result?.state]
+    }
+
+    it('starts at the first lesson', () => {
+        expect(at()).toEqual(['a', 'start'])
+    })
+
+    it('resumes at the first lesson that is left', () => {
+        expect(at(1, 3)).toEqual(['b', 'resume'])
+        expect(at(2)).toEqual(['a', 'resume'])
+    })
+
+    it('starts over when everything is completed', () => {
+        expect(at(1, 2, 3, 4)).toEqual(['a', 'again'])
+    })
+
+    it('ignores lessons that are not published any more', () => {
+        expect(at(99)).toEqual(['a', 'start'])
+        expect(at(1, 99)).toEqual(['b', 'resume'])
+    })
+
+    it('has nothing for a course without lessons', () => {
+        expect(resumeAt([], new Set([1]))).toBeNull()
     })
 })

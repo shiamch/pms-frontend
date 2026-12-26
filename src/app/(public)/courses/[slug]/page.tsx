@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { Container } from '@/components/public/Container'
 import { CourseView } from '@/components/public/courses/CourseView'
 import { LoadError } from '@/components/public/LoadError'
 import { courseHref, publicLinks } from '@/lib/course-nav'
@@ -30,7 +31,7 @@ export const generateMetadata = async ({
     const slug = await readSlug(params)
     const course = await getPublishedCourse(slug)
     if (!course || course === 'error')
-        return { title: 'Course not found', robots: { index: false } }
+        return { title: 'Course পাওয়া যায়নি', robots: { index: false } }
 
     const description = toDescription(course.description ?? '', course.excerpt)
     const url = courseHref(course.slug)
@@ -50,7 +51,9 @@ const CoursePage = async ({ params }: PageProps<'/courses/[slug]'>) => {
     if (course === null) notFound()
     if (course === 'error')
         return (
-            <LoadError message="Couldn't load this course right now. Please try again later." />
+            <Container className="py-10">
+                <LoadError message="Course-টা এখন আনা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।" />
+            </Container>
         )
 
     return <CourseView course={course} links={publicLinks(course.slug)} showProgress />

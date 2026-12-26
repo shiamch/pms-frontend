@@ -43,8 +43,8 @@ describe('AccountMenu', () => {
         )
     })
 
-    it('keeps the returnTo of the login page', async () => {
-        location.pathname = '/login'
+    it.each(['/login', '/signup/code'])('keeps the returnTo of %s', async (path) => {
+        location.pathname = path
         location.search = 'error=google&returnTo=%2Fcourses%2Fa'
         stubStudentBackend({ 'GET /self': self(null) })
         await renderMenu()
@@ -87,7 +87,7 @@ describe('AccountMenu', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Log out' }))
 
         expect(await screen.findByRole('alert')).toHaveTextContent(
-            "Couldn't log out. Please try again.",
+            'Log out হয়নি। আবার চেষ্টা করুন।',
         )
         expect(screen.getByText(testStudent.name)).toBeInTheDocument()
     })

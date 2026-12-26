@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
-import { Suspense } from 'react'
-import { SignInPanel } from '@/components/public/SignInPanel'
-import { safeReturnTo } from '@/lib/student/login-href'
+import { AuthPage } from '@/components/public/auth/AuthPage'
+import { SignInPanel } from '@/components/public/auth/SignInPanel'
 
 /** Metadata of the sign-in page. */
 export const metadata: Metadata = {
@@ -10,24 +9,18 @@ export const metadata: Metadata = {
 }
 
 const messageOf = (error: string | string[] | undefined) => {
-    if (error === 'google') return "Sign-in didn't work. Please try again."
-    if (error === 'unavailable') return "Sign-in isn't available right now."
+    if (error === 'google') return 'Sign in হয়নি। আবার চেষ্টা করুন।'
+    if (error === 'unavailable') return 'এখন Google দিয়ে sign in করা যাচ্ছে না।'
     return undefined
 }
 
-const Panel = async ({ searchParams }: PageProps<'/login'>) => {
-    const { error, returnTo } = await searchParams
-    return <SignInPanel returnTo={safeReturnTo(returnTo)} message={messageOf(error)} />
-}
-
 /** `/login`: sign-in for students. The owner signs in at `/admin/login`. */
-const LoginPage = (props: PageProps<'/login'>) => (
-    <>
-        <h1 className="mb-6 text-3xl font-bold tracking-tight">Sign in</h1>
-        <Suspense fallback={<p className="text-neutral-500">Loading…</p>}>
-            <Panel {...props} />
-        </Suspense>
-    </>
+const LoginPage = ({ searchParams }: PageProps<'/login'>) => (
+    <AuthPage title="Sign in করুন" searchParams={searchParams}>
+        {(returnTo, { error }) => (
+            <SignInPanel returnTo={returnTo} message={messageOf(error)} />
+        )}
+    </AuthPage>
 )
 
 export default LoginPage

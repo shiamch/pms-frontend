@@ -33,6 +33,22 @@ const isSafe = (value: string) => {
 export const safeReturnTo = (value: unknown): string =>
     typeof value === 'string' && isSafe(value) ? value : FALLBACK
 
+/** The pages about signing in. */
+export const AUTH_PATHS = [
+    '/login',
+    '/signup',
+    '/signup/code',
+    '/forgot-password',
+    '/reset-password',
+] as const
+
+/** True on a page that is about signing in, so not one to come back to. */
+export const isAuthPath = (path: string) =>
+    (AUTH_PATHS as readonly string[]).includes(path)
+
+/** Link to a page about signing in that leads back to `returnTo` afterwards. */
+export const authHref = (path: (typeof AUTH_PATHS)[number], returnTo: string) =>
+    `${path}?${new URLSearchParams({ returnTo })}`
+
 /** Link to the sign-in page that leads back to `returnTo` afterwards. */
-export const loginHref = (returnTo: string) =>
-    `/login?${new URLSearchParams({ returnTo })}`
+export const loginHref = (returnTo: string) => authHref('/login', returnTo)

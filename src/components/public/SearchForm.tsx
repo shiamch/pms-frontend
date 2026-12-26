@@ -1,22 +1,39 @@
+import { Icon } from './Icon'
+import { primaryButton } from './styles'
+
 /** Plain GET search form, works without JavaScript. */
-export const SearchForm = ({ q = '' }: { q?: string }) => (
-    <form action="/blog" method="get" role="search" className="flex gap-2">
-        <label htmlFor="q" className="sr-only">
-            Search posts
+export const SearchForm = ({
+    action,
+    label,
+    placeholder,
+    q = '',
+}: {
+    action: '/courses' | '/blog'
+    /** Name of the field for screen readers. */
+    label: string
+    placeholder: string
+    q?: string
+}) => (
+    <form
+        action={action}
+        method="get"
+        role="search"
+        className="flex w-full rounded-[14px] border-2 border-brand bg-white p-1.5"
+    >
+        <label htmlFor="q" className="flex items-center px-3 text-brand">
+            <Icon name="search" className="size-6" />
+            <span className="sr-only">{label}</span>
         </label>
         <input
             id="q"
             name="q"
             type="search"
             defaultValue={q}
-            placeholder="Search posts"
-            className="min-w-0 flex-1 rounded-lg border border-neutral-300 px-3 py-2 outline-none focus:border-neutral-900"
+            placeholder={placeholder}
+            className="min-h-12 min-w-0 flex-1 bg-transparent text-lg placeholder:text-muted"
         />
-        <button
-            type="submit"
-            className="shrink-0 rounded-lg bg-neutral-900 px-4 py-2 text-white hover:bg-neutral-700"
-        >
-            Search
+        <button type="submit" className={primaryButton}>
+            খুঁজুন
         </button>
     </form>
 )

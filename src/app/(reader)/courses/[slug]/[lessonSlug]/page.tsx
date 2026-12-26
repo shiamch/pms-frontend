@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { CompleteButton } from '@/components/public/courses/CompleteButton'
+import { Container } from '@/components/public/Container'
+import { LessonActions } from '@/components/public/courses/LessonActions'
 import { LessonView } from '@/components/public/courses/LessonView'
 import { LoadError } from '@/components/public/LoadError'
-import { lessonHref, publicLinks } from '@/lib/course-nav'
+import { lessonHref, lessonNav, publicLinks } from '@/lib/course-nav'
 import { toDescription } from '@/lib/markdown/describe'
 import { deferPlaceholder, PLACEHOLDER_SLUG } from '@/lib/placeholder'
 import { getPublishedCourse, getPublishedLesson } from '@/lib/public-courses'
@@ -33,7 +34,7 @@ export const generateMetadata = async ({ params }: Props): Promise<Metadata> => 
     const { courseSlug, lessonSlug } = await readSlugs(params)
     const lesson = await getPublishedLesson(courseSlug, lessonSlug)
     if (!lesson || lesson === 'error')
-        return { title: 'Lesson not found', robots: { index: false } }
+        return { title: 'Lesson পাওয়া যায়নি', robots: { index: false } }
 
     const description = toDescription(lesson.content, null)
     const url = lessonHref(courseSlug, lesson.slug)
@@ -63,20 +64,24 @@ const LessonPage = async ({ params }: Props) => {
     if (course === null || lesson === null) notFound()
     if (course === 'error' || lesson === 'error')
         return (
-            <LoadError message="Couldn't load this lesson right now. Please try again later." />
+            <Container className="py-10">
+                <LoadError message="Lesson-টা এখন আনা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।" />
+            </Container>
         )
 
+    const links = publicLinks(course.slug)
     return (
         <LessonView
             course={course}
             lesson={lesson}
-            links={publicLinks(course.slug)}
+            links={links}
             showProgress
             action={
-                <CompleteButton
+                <LessonActions
                     courseSlug={course.slug}
                     lessonSlug={lesson.slug}
                     lessonId={lesson.id}
+                    nav={lessonNav(course, lesson.slug, links)}
                 />
             }
         />

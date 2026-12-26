@@ -1,45 +1,33 @@
-import Link from 'next/link'
 import { Suspense } from 'react'
-import { LoadError } from '@/components/public/LoadError'
-import { PostList } from '@/components/public/PostCard'
-import { env } from '@/lib/env'
-import { listPublishedPosts } from '@/lib/public-api'
+import { Container } from '@/components/public/Container'
+import { HomeCourses } from '@/components/public/home/HomeCourses'
+import { HomeHero } from '@/components/public/home/HomeHero'
+import { SignInBand } from '@/components/public/home/SignInBand'
+import { getPublishedCourse, listPublishedCourses } from '@/lib/public-courses'
 
-const LatestPosts = async () => {
-    const result = await listPublishedPosts({})
-    if (!result) return <LoadError />
-    if (result.data.length === 0) return <p className="text-neutral-600">No posts yet.</p>
-    return (
-        <>
-            <PostList posts={result.data} />
-            {result.total > result.data.length && (
-                <Link
-                    href="/blog"
-                    className="mt-4 inline-block font-medium hover:underline"
-                >
-                    All posts →
-                </Link>
-            )}
-        </>
-    )
+/** The course with its lessons when the site has only one, otherwise null. */
+const loadFeatured = async (result: Awaited<ReturnType<typeof listPublishedCourses>>) => {
+    if (result?.total !== 1 || !result.data[0]) return null
+    const course = await getPublishedCourse(result.data[0].slug)
+    return course === 'error' ? null : course
 }
 
+const Courses = async () => {
+    const result = await listPublishedCourses({})
+    return <HomeCourses result={result} featured={await loadFeatured(result)} />
+}
+
+/** `/`: what can be learned here, and the way into the first lesson. */
 const HomePage = () => (
     <>
-        <section className="pb-6">
-            <h1 className="text-3xl font-bold tracking-tight break-words sm:text-4xl">
-                {env.siteName}
-            </h1>
-            <p className="mt-2 text-neutral-600">
-                Notes, ideas and things I&apos;m building.
-            </p>
-        </section>
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-neutral-500">
-            Latest posts
-        </h2>
-        <Suspense fallback={<p className="py-6 text-neutral-500">Loading posts…</p>}>
-            <LatestPosts />
-        </Suspense>
+        <HomeHero />
+        <Container className="py-12 lg:py-16">
+            <h2 className="mb-6 text-[2rem] leading-snug font-bold">সব course</h2>
+            <Suspense fallback={<p className="text-muted">Course আসছে…</p>}>
+                <Courses />
+            </Suspense>
+        </Container>
+        <SignInBand />
     </>
 )
 
