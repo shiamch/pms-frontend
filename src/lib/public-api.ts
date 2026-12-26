@@ -27,7 +27,8 @@ export const getJson = async <T>(path: string): Promise<FetchResult<T>> => {
 /**
  * Lists published posts for visitors. Returns null when the backend fails,
  * so pages can show an error state instead of crashing.
- * Successful results are cached for about a minute; failures only for seconds.
+ * Successful results are made again on a visit after a minute, and dropped after an
+ * hour; failures are cached only for seconds. See "Caching" in the README.
  */
 export const listPublishedPosts = async ({
     page = 1,

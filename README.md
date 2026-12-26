@@ -115,9 +115,20 @@ src/
 
 ## Caching
 
-Public data is cached with `'use cache'` + `cacheLife('minutes')`. A newly published or
-edited post, course or lesson shows up on the site and in the sitemap within about a minute. A failed
-backend call is cached for only a few seconds.
+Public data is cached with `'use cache'` + `cacheLife('minutes')`. Saving in the admin panel does
+not clear it, so a change to a post, course or lesson appears on the site and in the sitemap like this:
+
+- For the first minute after a page was made, everyone gets that copy.
+- After that minute, the next visitor may still get the old copy, while a new one is made in the
+  background. Visitors after that get the new one. So the change waits for a visit, not only for time.
+- A copy that is an hour old is no longer used: the next visitor waits for a new one. After a quiet
+  spell, the first visitor can therefore see a page that is up to an hour old.
+- Someone already browsing the site may keep a page they loaded for up to five minutes.
+
+**Unpublishing works the same way.** The page stays readable until it has been made again, so do not
+count on it to hide something at once.
+
+A failed backend call is cached for only a few seconds.
 
 ## Deployment plan (not done yet)
 
