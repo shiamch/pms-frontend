@@ -2,6 +2,7 @@ import {
     DashboardOutlined,
     FileTextOutlined,
     PictureOutlined,
+    ReadOutlined,
     SettingOutlined,
     UserOutlined,
     WalletOutlined,
@@ -25,6 +26,7 @@ export interface AdminMenuGroup {
 const icons: Record<string, ReactNode> = {
     dashboard: <DashboardOutlined />,
     blogs: <FileTextOutlined />,
+    courses: <ReadOutlined />,
     media: <PictureOutlined />,
     users: <UserOutlined />,
     settings: <SettingOutlined />,

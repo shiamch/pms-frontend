@@ -18,6 +18,12 @@
                     "href": "/admin/blogs"
                 },
                 {
+                    "key": "courses",
+                    "label": "Courses",
+                    "icon": "courses",
+                    "href": "/admin/courses"
+                },
+                {
                     "key": "media",
                     "label": "Media",
                     "icon": "media",
@@ -64,6 +70,14 @@
             "action": {
                 "label": "New post",
                 "href": "/admin/blogs/new"
+            }
+        },
+        "courses": {
+            "title": "Courses",
+            "subtitle": "Build courses and publish them",
+            "action": {
+                "label": "New course",
+                "href": "/admin/courses/new"
             }
         }
     },
