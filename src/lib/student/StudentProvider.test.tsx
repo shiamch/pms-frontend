@@ -9,6 +9,9 @@ import {
     testStudent,
 } from '@/test/student-backend'
 
+const location = vi.hoisted(() => ({ pathname: '/courses/a' }))
+vi.mock('next/navigation', () => ({ usePathname: () => location.pathname }))
+
 const load = async () => {
     vi.resetModules()
     const provider = await import('./StudentProvider')
@@ -38,6 +41,7 @@ const load = async () => {
 
 describe('StudentProvider', () => {
     afterEach(() => {
+        location.pathname = '/courses/a'
         vi.unstubAllGlobals()
     })
 
@@ -139,5 +143,45 @@ describe('StudentProvider', () => {
 
         expect(screen.getByText('a nobody []')).toBeInTheDocument()
         expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('asks once more on the next navigation after a failed lookup', async () => {
+        vi.resetModules()
+        const { StudentProvider, useStudent } = await import('./StudentProvider')
+        const Name = () => {
+            const { student, ready } = useStudent()
+            return <p>{ready ? (student?.name ?? 'nobody') : 'loading'}</p>
+        }
+        const app = () => (
+            <StudentProvider>
+                <Name />
+                <Name />
+            </StudentProvider>
+        )
+        const failing = stubStudentBackend({})
+        const { rerender } = render(app())
+        expect(await screen.findAllByText('nobody')).toHaveLength(2)
+        rerender(app())
+        expect(failing).toHaveBeenCalledTimes(1)
+
+        const working = stubStudentBackend({ 'GET /self': self(testStudent) })
+        location.pathname = '/courses/b'
+        rerender(app())
+        expect(await screen.findAllByText(testStudent.name)).toHaveLength(2)
+
+        location.pathname = '/courses/c'
+        await act(async () => rerender(app()))
+        expect(working).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not ask again on navigation when nobody is signed in', async () => {
+        const fetchMock = stubStudentBackend({ 'GET /self': self(null) })
+        vi.resetModules()
+        const { StudentProvider } = await import('./StudentProvider')
+        const { rerender } = render(<StudentProvider>a</StudentProvider>)
+        await act(async () => {})
+        location.pathname = '/courses/b'
+        await act(async () => rerender(<StudentProvider>b</StudentProvider>))
+        expect(fetchMock).toHaveBeenCalledTimes(1)
     })
 })

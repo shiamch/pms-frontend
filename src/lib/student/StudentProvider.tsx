@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, type ReactNode } from 'react'
+import { usePathname } from 'next/navigation'
+import { Suspense, useCallback, useEffect, type ReactNode } from 'react'
 import { create } from 'zustand'
 import type { Student } from '@/types/student'
 import {
@@ -15,18 +16,27 @@ import {
 interface CourseEntry {
     status: 'loading' | 'loaded' | 'failed'
     completed: Set<number>
+    request?: Promise<void>
 }
 
 interface StudentState {
     student: Student | null
     /** False until the backend has said who is signed in, or failed to. */
     ready: boolean
+    /** The backend could not say who is signed in. Shown as signed out. */
+    failed: boolean
     /** Progress per course slug. */
     courses: Map<string, CourseEntry>
 }
 
-const UNKNOWN: StudentState = { student: null, ready: false, courses: new Map() }
+const UNKNOWN: StudentState = {
+    student: null,
+    ready: false,
+    failed: false,
+    courses: new Map(),
+}
 const SIGNED_OUT: StudentState = { ...UNKNOWN, ready: true }
+const LOOKUP_FAILED: StudentState = { ...SIGNED_OUT, failed: true }
 const NO_PROGRESS: CourseEntry = { status: 'loading', completed: new Set() }
 
 // A store outside React, because the public and reader layouts, and the pages
@@ -48,17 +58,31 @@ const markLesson = (slug: string, lessonId: number, done: boolean) => {
     updateCourse(slug, { completed })
 }
 
-const loadStudent = async () => {
-    // Not reaching the backend counts as signed out: reading goes on as usual.
-    const student = await getStudent().catch(() => null)
-    setState({ ...SIGNED_OUT, student })
+const lookUpStudent = async (): Promise<StudentState> => {
+    try {
+        return { ...SIGNED_OUT, student: await getStudent() }
+    } catch (error) {
+        return error instanceof SignedOutError ? SIGNED_OUT : LOOKUP_FAILED
+    }
 }
 
-let started = false
-const loadStudentOnce = () => {
-    if (started) return
-    started = true
-    void loadStudent()
+let lookup: Promise<void> | null = null
+const loadStudent = () => {
+    const request = lookUpStudent().then((state) => {
+        // A newer lookup has taken over.
+        if (lookup !== request) return
+        lookup = null
+        setState(state)
+    })
+    lookup = request
+    return request
+}
+
+/** Asks who is signed in, unless that is known. Callers share one request. */
+const ensureStudent = async () => {
+    const { ready, failed } = getState()
+    if (ready && !failed) return
+    await (lookup ?? loadStudent())
 }
 
 // The browser can bring back a whole page from before a sign-in or sign-out.
@@ -68,13 +92,7 @@ const reloadWhenRestored = ({ persisted }: PageTransitionEvent) => {
     void loadStudent()
 }
 
-const loadProgress = async (student: Student, slug: string) => {
-    // A hidden page that returns still holds the student from when it was hidden.
-    if (!isCurrent(student)) return
-    const status = getState().courses.get(slug)?.status
-    if (status === 'loading' || status === 'loaded') return
-
-    updateCourse(slug, { status: 'loading' })
+const fetchProgress = async (student: Student, slug: string) => {
     try {
         const completed = new Set(await getProgress(slug))
         if (isCurrent(student)) updateCourse(slug, { status: 'loaded', completed })
@@ -85,9 +103,34 @@ const loadProgress = async (student: Student, slug: string) => {
     }
 }
 
-const saveCompletion = async (slug: string, lessonId: number, done: boolean) => {
-    const { student } = getState()
+/** Loads the progress of a course, unless it is there. Callers share one request. */
+const loadProgress = async (student: Student, slug: string) => {
+    // A hidden page that returns still holds the student from when it was hidden.
+    if (!isCurrent(student)) return
+    const entry = getState().courses.get(slug)
+    if (entry && entry.status !== 'failed') return entry.request
+
+    const request = fetchProgress(student, slug)
+    updateCourse(slug, { status: 'loading', request })
+    await request
+}
+
+/** The signed-in student, asking again if the last lookup failed. */
+const requireStudent = async () => {
+    await ensureStudent()
+    const { student, failed } = getState()
+    if (failed) throw new Error('Could not find out who is signed in')
     if (!student) throw new SignedOutError()
+    return student
+}
+
+const saveCompletion = async (slug: string, lessonId: number, done: boolean) => {
+    const student = await requireStudent()
+    // Right after a repeated lookup, progress is still on its way and would
+    // overwrite the mark.
+    if (getState().courses.get(slug)?.status !== 'failed')
+        await loadProgress(student, slug)
+    if (!isCurrent(student)) throw new SignedOutError()
 
     markLesson(slug, lessonId, done)
     try {
@@ -106,14 +149,33 @@ const signOut = async () => {
     setState(SIGNED_OUT)
 }
 
-/** Loads the signed-in student in the browser, once per page load. */
+// Asks on the first page, and again on the next one only if that failed.
+const StudentLoader = () => {
+    const pathname = usePathname()
+    useEffect(() => {
+        void ensureStudent()
+    }, [pathname])
+    return null
+}
+
+/**
+ * Loads the signed-in student in the browser, once per page load. A failed
+ * lookup is repeated on the next navigation.
+ */
 export const StudentProvider = ({ children }: { children: ReactNode }) => {
     useEffect(() => {
-        loadStudentOnce()
         window.addEventListener('pageshow', reloadWhenRestored)
         return () => window.removeEventListener('pageshow', reloadWhenRestored)
     }, [])
-    return children
+    return (
+        <>
+            {/* The path is not known while a dynamic page is prerendered. */}
+            <Suspense>
+                <StudentLoader />
+            </Suspense>
+            {children}
+        </>
+    )
 }
 
 /** Who is signed in. `student` means nothing until `ready` is true. */

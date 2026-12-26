@@ -11,7 +11,10 @@ import {
 import type { CourseDetail } from '@/types/course'
 
 const push = vi.hoisted(() => vi.fn())
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
+vi.mock('next/navigation', () => ({
+    usePathname: () => '/lesson',
+    useRouter: () => ({ push }),
+}))
 
 const slug = 'কোর্স'
 const progressPath = `GET /courses/${encodeURIComponent(slug)}/progress`
@@ -174,5 +177,68 @@ describe('CompleteButton', () => {
 
         await enabledButton(/Mark as complete/)
         expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+    })
+
+    describe('after a failed student lookup', () => {
+        const renderAfterFailure = async () => {
+            stubStudentBackend({})
+            await renderLesson()
+            await enabledButton(/Mark as complete/)
+        }
+
+        it('asks again and completes without going to login', async () => {
+            await renderAfterFailure()
+            let answer: (response: Response) => void = () => {}
+            stubStudentBackend({
+                'GET /self': () => new Promise<Response>((resolve) => (answer = resolve)),
+                [progressPath]: completed(2),
+                'PUT /lessons/1/completion': status(204),
+            })
+            await press(/Mark as complete/)
+            expect(screen.getByRole('button', { name: /Mark as/ })).toBeDisabled()
+            await act(async () => answer(Response.json({ student: testStudent })))
+
+            await enabledButton(/Completed/)
+            expect(screen.getByText('2 of 2 lessons completed')).toBeInTheDocument()
+            expect(push).not.toHaveBeenCalled()
+        })
+
+        it('keeps the mark when the progress answer is slower than the press', async () => {
+            await renderAfterFailure()
+            let answer: (response: Response) => void = () => {}
+            stubStudentBackend({
+                'GET /self': self(testStudent),
+                [progressPath]: () =>
+                    new Promise<Response>((resolve) => (answer = resolve)),
+                'PUT /lessons/1/completion': status(204),
+            })
+            await press(/Mark as complete/)
+            await act(async () => answer(Response.json({ completedLessonIds: [2] })))
+
+            await enabledButton(/Completed/)
+            expect(screen.getByText('2 of 2 lessons completed')).toBeInTheDocument()
+        })
+
+        it('goes to login when nobody turns out to be signed in', async () => {
+            await renderAfterFailure()
+            stubStudentBackend({ 'GET /self': self(null) })
+            await press(/Mark as complete/)
+
+            await vi.waitFor(() =>
+                expect(push).toHaveBeenCalledExactlyOnceWith(loginForThisLesson),
+            )
+            expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+        })
+
+        it('stays and says so when the lookup fails again', async () => {
+            await renderAfterFailure()
+            await press(/Mark as complete/)
+
+            expect(await screen.findByRole('alert')).toHaveTextContent(
+                "Couldn't save. Please try again.",
+            )
+            expect(screen.getByRole('button', { name: /Mark as/ })).toBeEnabled()
+            expect(push).not.toHaveBeenCalled()
+        })
     })
 })

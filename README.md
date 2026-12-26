@@ -107,8 +107,9 @@ src/
 - Security headers on every response: CSP, `X-Frame-Options: DENY`, `nosniff`, a strict
   referrer policy and a permissions policy. The only frames allowed are
   `youtube-nocookie.com` videos.
-- Admin pages send `noindex`, and `robots.txt` disallows `/admin` and
-  `/login`. Admin code is never loaded on public pages.
+- Admin pages send `noindex`, and `robots.txt` disallows `/admin`. Admin code is never
+  loaded on public pages. `/login` sends `noindex` too, but is not in `robots.txt`, or
+  crawlers would never see it.
 - Login redirects only go back to `/admin/...` paths, and student sign-in only to public
   paths of this site, so they can't be used as open redirects.
 

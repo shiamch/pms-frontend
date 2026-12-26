@@ -47,7 +47,6 @@ export const CompleteButton = ({
     }
 
     const handleClick = async () => {
-        if (!student) return goToLogin()
         setSaving(true)
         setFailed(false)
         await setCompleted(lessonId, !done).catch(handleError)
