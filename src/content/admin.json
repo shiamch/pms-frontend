@@ -1,0 +1,154 @@
+{
+    "brand": "PMS Admin",
+    "searchPlaceholder": "Search blogs…",
+    "nav": [
+        {
+            "group": "Content",
+            "items": [
+                {
+                    "key": "dashboard",
+                    "label": "Dashboard",
+                    "icon": "dashboard",
+                    "href": "/admin"
+                },
+                {
+                    "key": "blogs",
+                    "label": "Blogs",
+                    "icon": "blogs",
+                    "href": "/admin/blogs"
+                },
+                {
+                    "key": "media",
+                    "label": "Media",
+                    "icon": "media",
+                    "href": "/admin/media"
+                },
+                {
+                    "key": "users",
+                    "label": "Users",
+                    "icon": "users",
+                    "href": "/admin/users"
+                },
+                {
+                    "key": "settings",
+                    "label": "Settings",
+                    "icon": "settings",
+                    "href": "/admin/settings"
+                }
+            ]
+        },
+        {
+            "group": "Personal",
+            "items": [
+                {
+                    "key": "expenses",
+                    "label": "Expenses",
+                    "icon": "expenses",
+                    "href": "/admin/expenses"
+                }
+            ]
+        }
+    ],
+    "pages": {
+        "dashboard": {
+            "title": "Dashboard",
+            "subtitle": "An overview of your posts",
+            "action": {
+                "label": "New post",
+                "href": "/admin/blogs/new"
+            }
+        },
+        "blogs": {
+            "title": "Blogs",
+            "subtitle": "Write, edit and publish posts",
+            "action": {
+                "label": "New post",
+                "href": "/admin/blogs/new"
+            }
+        }
+    },
+    "stats": [
+        {
+            "label": "Total posts",
+            "value": "48",
+            "note": "+4 this month",
+            "tone": "good"
+        },
+        {
+            "label": "Published",
+            "value": "36",
+            "note": "+3",
+            "tone": "good"
+        },
+        {
+            "label": "Drafts",
+            "value": "12",
+            "note": "2 need review",
+            "tone": "warn"
+        },
+        {
+            "label": "Views (30d)",
+            "value": "18.2k",
+            "note": "+12%",
+            "tone": "good"
+        }
+    ],
+    "recentPosts": {
+        "title": "Recent posts",
+        "rows": [
+            {
+                "id": 1,
+                "title": "Getting started with property onboarding",
+                "status": "published",
+                "updated": "12 Nov 2026"
+            },
+            {
+                "id": 2,
+                "title": "How we price maintenance requests",
+                "status": "draft",
+                "updated": "10 Nov 2026"
+            },
+            {
+                "id": 3,
+                "title": "Tenant portal: what changed",
+                "status": "published",
+                "updated": "4 Nov 2026"
+            },
+            {
+                "id": 4,
+                "title": "Year-end inspection checklist",
+                "status": "draft",
+                "updated": "1 Nov 2026"
+            }
+        ]
+    },
+    "comingSoon": {
+        "badge": "Coming soon",
+        "back": "Back to dashboard",
+        "pages": {
+            "media": {
+                "title": "Media",
+                "description": "Upload and organise images for your posts, all in one library.",
+                "features": [
+                    "Drag and drop uploads",
+                    "Reuse images across posts",
+                    "Alt text for every image"
+                ]
+            },
+            "users": {
+                "title": "Users",
+                "description": "Manage your profile and account details from here.",
+                "features": [
+                    "Update your name and email",
+                    "Change your password",
+                    "See active sessions"
+                ]
+            },
+            "settings": {
+                "title": "Settings",
+                "description": "Control how your site looks and behaves.",
+                "features": ["Site name and description", "Social links", "SEO defaults"]
+            }
+        }
+    }
+}

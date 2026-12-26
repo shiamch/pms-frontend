@@ -1,12 +1,15 @@
 import type { Metadata } from 'next'
-import { DashboardStats } from '@/components/admin/DashboardStats'
+import { PageHeader } from '@/components/admin/PageHeader'
+import { RecentPosts } from '@/components/admin/RecentPosts'
+import { StatCards } from '@/components/admin/StatCards'
 
 export const metadata: Metadata = { title: 'Dashboard' }
 
 const DashboardPage = () => (
     <>
-        <h1 className="mb-4 text-2xl font-semibold">Dashboard</h1>
-        <DashboardStats />
+        <PageHeader page="dashboard" />
+        <StatCards />
+        <RecentPosts />
     </>
 )
 
