@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { OutlineLesson, OutlineSection } from '@/types/course'
-import { moveLesson, moveLessonToSection, moveSection } from './outline-moves'
+import {
+    moveLesson,
+    moveLessonsToSection,
+    moveLessonToSection,
+    moveSection,
+} from './outline-moves'
 
 const lesson = (id: number): OutlineLesson => ({
     id,
@@ -83,5 +88,20 @@ describe('moveLessonToSection', () => {
         expect(shape(moveLessonToSection(sections, lessonId, sectionId))).toEqual(
             original,
         )
+    })
+})
+
+describe('moveLessonsToSection', () => {
+    it('adds lessons at the end in outline order, whatever order they were picked in', () => {
+        expect(shape(moveLessonsToSection(sections, [21, 13, 11], 3))).toEqual([
+            [1, [12]],
+            [2, []],
+            [3, [11, 13, 21]],
+        ])
+        expect(shape(sections)).toEqual(original)
+    })
+
+    it('keeps every lesson when the section does not exist', () => {
+        expect(shape(moveLessonsToSection(sections, [11, 21], 99))).toEqual(original)
     })
 })

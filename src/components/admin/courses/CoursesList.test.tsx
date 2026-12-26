@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AdminProviders } from '../AdminProviders'
@@ -14,6 +14,9 @@ const coursesApi = vi.hoisted(() => ({
     deleteCourse: vi.fn(),
 }))
 vi.mock('@/lib/admin/courses-api', () => coursesApi)
+
+const trashApi = vi.hoisted(() => ({ restoreTrash: vi.fn() }))
+vi.mock('@/lib/admin/trash-api', () => trashApi)
 
 const course = {
     id: 3,
@@ -68,7 +71,7 @@ describe('CoursesList', () => {
         ).toBeGreaterThan(0)
     })
 
-    it('warns about lessons and progress before deleting a course', async () => {
+    it('asks before moving a course to the trash, and can undo it', async () => {
         coursesApi.listCourses.mockResolvedValue(page([course]))
         coursesApi.deleteCourse.mockResolvedValue(undefined)
         renderList()
@@ -77,12 +80,21 @@ describe('CoursesList', () => {
         )
         expect(
             await screen.findByText(
-                'This also deletes its lessons and student progress.',
+                'Its lessons go too. You can restore it, with student progress.',
             ),
         ).toBeInTheDocument()
         expect(coursesApi.deleteCourse).not.toHaveBeenCalled()
-        await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+        await userEvent.click(screen.getByRole('button', { name: 'Move to trash' }))
         expect(coursesApi.deleteCourse).toHaveBeenCalledWith(3)
+
+        trashApi.restoreTrash.mockResolvedValue(undefined)
+        const loads = coursesApi.listCourses.mock.calls.length
+        await userEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+        expect(trashApi.restoreTrash).toHaveBeenCalledWith([{ type: 'course', id: 3 }])
+        expect(await screen.findByText('Restored')).toBeInTheDocument()
+        await waitFor(() =>
+            expect(coursesApi.listCourses.mock.calls.length).toBeGreaterThan(loads),
+        )
     })
 
     it('goes to the last page when the only course on a later page is deleted', async () => {
@@ -108,7 +120,9 @@ describe('CoursesList', () => {
         await userEvent.click(
             await screen.findByRole('button', { name: 'Delete Course 11' }),
         )
-        await userEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+        await userEvent.click(
+            await screen.findByRole('button', { name: 'Move to trash' }),
+        )
 
         expect(await screen.findByRole('link', { name: 'Course 1' })).toBeInTheDocument()
         expect(screen.queryByText('No courses yet')).not.toBeInTheDocument()

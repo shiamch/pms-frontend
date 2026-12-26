@@ -1,4 +1,4 @@
-import type { OutlineSection } from '@/types/course'
+import type { OutlineLesson, OutlineSection } from '@/types/course'
 
 export type MoveDirection = 'up' | 'down'
 
@@ -35,24 +35,28 @@ export const moveLesson = (
         lessons: swapWithNeighbour(section.lessons, lessonId, direction),
     }))
 
+/** Moves lessons to the end of a section, in their outline order. */
+export const moveLessonsToSection = (
+    sections: OutlineSection[],
+    lessonIds: number[],
+    sectionId: number,
+): OutlineSection[] => {
+    if (!sections.some((section) => section.id === sectionId)) return [...sections]
+    const isMoved = ({ id }: OutlineLesson) => lessonIds.includes(id)
+    const moved = sections.flatMap((section) => section.lessons).filter(isMoved)
+
+    return sections.map((section) => {
+        const others = section.lessons.filter((lesson) => !isMoved(lesson))
+        return {
+            ...section,
+            lessons: section.id === sectionId ? [...others, ...moved] : others,
+        }
+    })
+}
+
 /** Moves a lesson to the end of a section. */
 export const moveLessonToSection = (
     sections: OutlineSection[],
     lessonId: number,
     sectionId: number,
-): OutlineSection[] => {
-    const moved = sections
-        .flatMap((section) => section.lessons)
-        .find((lesson) => lesson.id === lessonId)
-    if (!moved || !sections.some((section) => section.id === sectionId)) {
-        return [...sections]
-    }
-
-    return sections.map((section) => {
-        const others = section.lessons.filter((lesson) => lesson.id !== lessonId)
-        return {
-            ...section,
-            lessons: section.id === sectionId ? [...others, moved] : others,
-        }
-    })
-}
+) => moveLessonsToSection(sections, [lessonId], sectionId)

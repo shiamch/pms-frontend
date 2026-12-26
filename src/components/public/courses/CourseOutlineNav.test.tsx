@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { CourseDetail } from '@/types/course'
+import { publicLinks } from '@/lib/course-nav'
 import { CourseOutlineNav } from './CourseOutlineNav'
 
 const lesson = { readingMinutes: 3, status: 'published', hasVideo: false } as const
@@ -22,7 +23,14 @@ const course = {
 
 describe('CourseOutlineNav', () => {
     it('marks only the current lesson', () => {
-        render(<CourseOutlineNav course={course} currentSlug="দ্বিতীয়" />)
+        render(
+            <CourseOutlineNav
+                course={course}
+                links={publicLinks(course.slug)}
+                showProgress
+                currentSlug="দ্বিতীয়"
+            />,
+        )
 
         expect(screen.getByRole('link', { name: /দ্বিতীয়/ })).toHaveAttribute(
             'aria-current',
@@ -34,7 +42,13 @@ describe('CourseOutlineNav', () => {
     })
 
     it('shows sections and links with encoded slugs', () => {
-        render(<CourseOutlineNav course={course} />)
+        render(
+            <CourseOutlineNav
+                course={course}
+                links={publicLinks(course.slug)}
+                showProgress
+            />,
+        )
 
         expect(screen.getByText('Basics')).toBeInTheDocument()
         expect(screen.getByRole('link', { name: /First/ })).toHaveAttribute(

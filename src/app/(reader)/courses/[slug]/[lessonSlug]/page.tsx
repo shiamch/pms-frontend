@@ -1,20 +1,13 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { CompleteButton } from '@/components/public/courses/CompleteButton'
-import { CourseOutlineNav } from '@/components/public/courses/CourseOutlineNav'
-import { LessonPager } from '@/components/public/courses/LessonPager'
-import { LessonVideo } from '@/components/public/courses/LessonVideo'
-import { OutlineDrawer } from '@/components/public/courses/OutlineDrawer'
+import { LessonView } from '@/components/public/courses/LessonView'
 import { LoadError } from '@/components/public/LoadError'
-import { courseHref, lessonHref } from '@/lib/course-nav'
-import { formatDate } from '@/lib/format-date'
-import { Markdown } from '@/lib/markdown/Markdown'
+import { lessonHref, publicLinks } from '@/lib/course-nav'
 import { toDescription } from '@/lib/markdown/describe'
 import { deferPlaceholder, PLACEHOLDER_SLUG } from '@/lib/placeholder'
 import { getPublishedCourse, getPublishedLesson } from '@/lib/public-courses'
 import { decodeSlug } from '@/lib/slug'
-import type { PublicLesson } from '@/types/course'
 
 /**
  * Real slugs render on first request and are then cached, so the build never
@@ -60,22 +53,6 @@ export const generateMetadata = async ({ params }: Props): Promise<Metadata> => 
     }
 }
 
-const LessonArticle = ({ lesson }: { lesson: PublicLesson }) => (
-    <article>
-        <header className="mb-8">
-            <h1 className="text-3xl font-bold tracking-tight break-words sm:text-4xl">
-                {lesson.title}
-            </h1>
-            <p className="mt-2 text-neutral-500">
-                {lesson.readingMinutes} min read · Updated{' '}
-                <time dateTime={lesson.updatedAt}>{formatDate(lesson.updatedAt)}</time>
-            </p>
-        </header>
-        <LessonVideo videoId={lesson.youtubeVideoId} title={lesson.title} />
-        <Markdown content={lesson.content} />
-    </article>
-)
-
 /** One lesson beside the course outline, with previous / next links. */
 const LessonPage = async ({ params }: Props) => {
     const { courseSlug, lessonSlug } = await readSlugs(params)
@@ -89,37 +66,20 @@ const LessonPage = async ({ params }: Props) => {
             <LoadError message="Couldn't load this lesson right now. Please try again later." />
         )
 
-    const outline = <CourseOutlineNav course={course} currentSlug={lesson.slug} />
     return (
-        <div className="lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10">
-            <aside className="hidden lg:sticky lg:top-4 lg:block lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto">
-                <Link
-                    href={courseHref(course.slug)}
-                    className="mb-4 block px-3 font-semibold break-words hover:underline"
-                >
-                    {course.title}
-                </Link>
-                {outline}
-            </aside>
-            <div className="min-w-0 max-w-3xl">
-                <OutlineDrawer>
-                    <Link
-                        href={courseHref(course.slug)}
-                        className="mb-4 block px-3 font-semibold break-words hover:underline"
-                    >
-                        {course.title}
-                    </Link>
-                    {outline}
-                </OutlineDrawer>
-                <LessonArticle lesson={lesson} />
+        <LessonView
+            course={course}
+            lesson={lesson}
+            links={publicLinks(course.slug)}
+            showProgress
+            action={
                 <CompleteButton
                     courseSlug={course.slug}
                     lessonSlug={lesson.slug}
                     lessonId={lesson.id}
                 />
-                <LessonPager course={course} currentSlug={lesson.slug} />
-            </div>
-        </div>
+            }
+        />
     )
 }
 

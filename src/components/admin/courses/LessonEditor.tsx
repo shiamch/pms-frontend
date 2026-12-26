@@ -8,9 +8,13 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { getCourse, getLesson } from '@/lib/admin/courses-api'
 import { getErrorMessage } from '@/lib/admin/errors'
+import { lessonHref } from '@/lib/course-nav'
+import type { LessonDetail } from '@/types/course'
 import { draftKeys, useHasDraft } from './draft-store'
 import { guardLeave } from './guard-leave'
 import { LessonForm } from './LessonForm'
+import { previewHref } from './preview/preview-links'
+import { ViewLinks } from './ViewLinks'
 
 const isId = (value: number) => Number.isInteger(value) && value > 0
 
@@ -62,20 +66,43 @@ const Loading = () => (
 const LessonPage = ({
     heading,
     courseId,
+    actions,
     children,
 }: {
     heading: string
     courseId: number
+    actions?: ReactNode
     children: ReactNode
 }) => (
     <>
         <Link href={courseHref(courseId)} onClick={guardLeave}>
             <ArrowLeftOutlined /> Back to course
         </Link>
-        <h1 className="mt-2 mb-4 text-2xl font-semibold break-words">{heading}</h1>
+        <div className="mt-2 mb-4 flex flex-wrap items-center justify-between gap-3">
+            <h1 className="m-0 text-2xl font-semibold break-words">{heading}</h1>
+            {actions}
+        </div>
         {children}
     </>
 )
+
+const LessonLinks = ({ lesson, unsaved }: { lesson: LessonDetail; unsaved: boolean }) => {
+    const { id, courseId, slug, status } = lesson
+    // Without the course there is no link to the live page, but the rest works.
+    const { data: course } = useQuery({
+        queryKey: ['course', courseId],
+        queryFn: () => getCourse(courseId),
+        retry,
+    })
+    const isPublic = status === 'published' && course?.status === 'published'
+    return (
+        <ViewLinks
+            preview={previewHref(courseId, id)}
+            live={isPublic ? lessonHref(course.slug, slug) : null}
+            unsaved={unsaved}
+        />
+    )
+}
 
 /** The form for a new lesson, once the section is known to be part of the course. */
 export const NewLesson = ({
@@ -153,7 +180,11 @@ export const EditLesson = ({
     }
     if (query.data.courseId !== courseId) return notFound
     return (
-        <LessonPage heading="Edit lesson" courseId={courseId}>
+        <LessonPage
+            heading="Edit lesson"
+            courseId={courseId}
+            actions={<LessonLinks lesson={query.data} unsaved={unsaved} />}
+        >
             <LessonForm
                 courseId={courseId}
                 sectionId={query.data.sectionId}

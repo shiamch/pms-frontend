@@ -44,10 +44,15 @@ const renderLesson = async () => {
     const { CompleteButton } = await import('./CompleteButton')
     const { CourseProgress } = await import('./CourseProgress')
     const { CourseOutlineNav } = await import('./CourseOutlineNav')
+    const { publicLinks } = await import('@/lib/course-nav')
     return render(
         <StudentProvider>
             <CourseProgress courseSlug={slug} lessonIds={[1, 2]} />
-            <CourseOutlineNav course={course} />
+            <CourseOutlineNav
+                course={course}
+                links={publicLinks(course.slug)}
+                showProgress
+            />
             <CompleteButton courseSlug={slug} lessonSlug="পাঠ" lessonId={1} />
         </StudentProvider>,
     )

@@ -30,8 +30,12 @@ import {
 } from './course-form-values'
 import { draftKeys } from './draft-store'
 import { useContentForm } from './use-content-form'
+import { useTrashedMessage } from './use-trashed-message'
 
-/** Delete button with a confirmation. Refreshes the course lists when done. */
+/**
+ * Moves a course to the trash after a confirmation, and offers to undo it.
+ * Refreshes the course lists when done.
+ */
 export const DeleteCourseButton = ({
     course,
     onDeleted,
@@ -43,12 +47,14 @@ export const DeleteCourseButton = ({
 }) => {
     const { message } = App.useApp()
     const queryClient = useQueryClient()
+    const showTrashed = useTrashedMessage()
     const mutation = useMutation({
         mutationFn: () => deleteCourse(course.id),
         onSuccess: async () => {
-            message.success('Course deleted')
+            showTrashed('Course moved to trash', [{ type: 'course', id: course.id }])
             queryClient.removeQueries({ queryKey: ['course', course.id] })
             await queryClient.invalidateQueries({ queryKey: ['courses'] })
+            void queryClient.invalidateQueries({ queryKey: ['trash'] })
             onDeleted?.()
         },
         onError: (err) => message.error(getErrorMessage(err)),
@@ -56,9 +62,9 @@ export const DeleteCourseButton = ({
 
     return (
         <Popconfirm
-            title={`Delete “${course.title}”?`}
-            description="This also deletes its lessons and student progress."
-            okText="Delete"
+            title={`Move “${course.title}” to trash?`}
+            description="Its lessons go too. You can restore it, with student progress."
+            okText="Move to trash"
             okButtonProps={{ danger: true, loading: mutation.isPending }}
             onConfirm={() => mutation.mutateAsync()}
         >
@@ -179,10 +185,8 @@ const CourseDetailsForm = ({
                                 <DeleteCourseButton
                                     course={saved}
                                     block
-                                    onDeleted={() => {
-                                        content.discard()
-                                        router.replace('/admin/courses')
-                                    }}
+                                    // Unsaved text stays, in case the course is restored.
+                                    onDeleted={() => router.replace('/admin/courses')}
                                 />
                             </div>
                         )}

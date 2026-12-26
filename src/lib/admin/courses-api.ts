@@ -7,6 +7,9 @@ import type {
     PublishStatus,
 } from '@/types/course'
 import { api } from './http'
+import { thenRefresh } from './refresh-site'
+
+const changed = <T>(change: Promise<T>) => thenRefresh('courses', change)
 
 export interface CourseInput {
     title: string
@@ -50,31 +53,35 @@ export const getCourse = (id: number) =>
 
 /** Creates a course. */
 export const createCourse = (body: CourseInput) =>
-    api.post<CourseDetail>('/admin/courses', body).then((res) => res.data)
+    changed(api.post<CourseDetail>('/admin/courses', body).then((res) => res.data))
 
 /** Updates only the given fields of a course. */
 export const updateCourse = (id: number, body: Partial<CourseInput> & ExpectedVersion) =>
-    api.patch<CourseDetail>(`/admin/courses/${id}`, body).then((res) => res.data)
+    changed(api.patch<CourseDetail>(`/admin/courses/${id}`, body).then((res) => res.data))
 
-/** Deletes a course with its sections and lessons. */
+/** Moves a course with its sections and lessons to the trash. */
 export const deleteCourse = (id: number) =>
-    api.delete(`/admin/courses/${id}`).then(() => undefined)
+    changed(api.delete(`/admin/courses/${id}`).then(() => undefined))
 
 /** Adds an empty section at the end of a course. */
 export const addSection = (courseId: number, title: string) =>
-    api
-        .post<OutlineSection>(`/admin/courses/${courseId}/sections`, { title })
-        .then((res) => res.data)
+    changed(
+        api
+            .post<OutlineSection>(`/admin/courses/${courseId}/sections`, { title })
+            .then((res) => res.data),
+    )
 
 /** Renames a section. */
 export const renameSection = (id: number, title: string) =>
-    api
-        .patch<OutlineSection>(`/admin/course-sections/${id}`, { title })
-        .then((res) => res.data)
+    changed(
+        api
+            .patch<OutlineSection>(`/admin/course-sections/${id}`, { title })
+            .then((res) => res.data),
+    )
 
-/** Deletes a section with its lessons. */
+/** Moves a section with its lessons to the trash. */
 export const deleteSection = (id: number) =>
-    api.delete(`/admin/course-sections/${id}`).then(() => undefined)
+    changed(api.delete(`/admin/course-sections/${id}`).then(() => undefined))
 
 /** Saves the order of sections and lessons, including moves between sections. */
 export const saveOutline = (courseId: number, sections: OutlineSection[]) => {
@@ -84,10 +91,25 @@ export const saveOutline = (courseId: number, sections: OutlineSection[]) => {
             lessonIds: lessons.map((lesson) => lesson.id),
         })),
     }
-    return api
-        .put<CourseDetail>(`/admin/courses/${courseId}/outline`, body)
-        .then((res) => res.data)
+    return changed(
+        api
+            .put<CourseDetail>(`/admin/courses/${courseId}/outline`, body)
+            .then((res) => res.data),
+    )
 }
+
+export type BulkAction = 'publish' | 'unpublish' | 'trash'
+
+/** Changes many lessons of a course, all or none, and returns the course. */
+export const bulkLessons = (courseId: number, action: BulkAction, lessonIds: number[]) =>
+    changed(
+        api
+            .post<CourseDetail>(`/admin/courses/${courseId}/lessons/bulk`, {
+                action,
+                lessonIds,
+            })
+            .then((res) => res.data),
+    )
 
 /** Gets one lesson with its content. */
 export const getLesson = (id: number) =>
@@ -95,14 +117,16 @@ export const getLesson = (id: number) =>
 
 /** Creates a lesson at the end of a section. */
 export const createLesson = (sectionId: number, body: LessonInput) =>
-    api
-        .post<LessonDetail>(`/admin/course-sections/${sectionId}/lessons`, body)
-        .then((res) => res.data)
+    changed(
+        api
+            .post<LessonDetail>(`/admin/course-sections/${sectionId}/lessons`, body)
+            .then((res) => res.data),
+    )
 
 /** Updates only the given fields of a lesson. */
 export const updateLesson = (id: number, body: Partial<LessonInput> & ExpectedVersion) =>
-    api.patch<LessonDetail>(`/admin/lessons/${id}`, body).then((res) => res.data)
+    changed(api.patch<LessonDetail>(`/admin/lessons/${id}`, body).then((res) => res.data))
 
-/** Deletes a lesson. */
+/** Moves a lesson to the trash. */
 export const deleteLesson = (id: number) =>
-    api.delete(`/admin/lessons/${id}`).then(() => undefined)
+    changed(api.delete(`/admin/lessons/${id}`).then(() => undefined))

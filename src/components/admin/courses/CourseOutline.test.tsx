@@ -7,7 +7,8 @@ import { useUnsavedStore } from '@/lib/admin/unsaved-store'
 import type { CourseDetail, OutlineLesson, OutlineSection } from '@/types/course'
 import { AdminProviders } from '../AdminProviders'
 import { CourseEditor } from './CourseEditor'
-import { useDraftStore } from './draft-store'
+import { CourseOutline } from './CourseOutline'
+import { draftKeys, useDraftStore, writeDraft } from './draft-store'
 
 vi.mock('next/navigation', () => ({
     useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -25,8 +26,12 @@ const coursesApi = vi.hoisted(() => ({
     deleteSection: vi.fn(),
     deleteLesson: vi.fn(),
     saveOutline: vi.fn(),
+    bulkLessons: vi.fn(),
 }))
 vi.mock('@/lib/admin/courses-api', () => coursesApi)
+
+const trashApi = vi.hoisted(() => ({ restoreTrash: vi.fn() }))
+vi.mock('@/lib/admin/trash-api', () => trashApi)
 
 const lesson = (id: number, title: string): OutlineLesson => ({
     id,
@@ -210,29 +215,29 @@ describe('CourseOutline', () => {
         expect(lessonOrder()).toEqual(['Install', 'Run'])
     })
 
-    it('asks before deleting a section', async () => {
+    it('asks before moving a section to the trash', async () => {
         coursesApi.deleteSection.mockResolvedValue(undefined)
         await renderEditor()
         await click('Delete section Basics')
         expect(
             await screen.findByText(
-                'This also deletes its lessons and student progress.',
+                'Its lessons go too. You can restore it, with student progress.',
             ),
         ).toBeInTheDocument()
         expect(coursesApi.deleteSection).not.toHaveBeenCalled()
-        await click('Delete')
+        await click('Move to trash')
         expect(coursesApi.deleteSection).toHaveBeenCalledWith(1)
     })
 
-    it('asks before deleting a lesson', async () => {
+    it('asks before moving a lesson to the trash', async () => {
         coursesApi.deleteLesson.mockResolvedValue(undefined)
         await renderEditor()
         await click('Delete lesson Run')
         expect(
-            await screen.findByText('Student progress on it is deleted too.'),
+            await screen.findByText('You can restore it, with student progress.'),
         ).toBeInTheDocument()
         expect(coursesApi.deleteLesson).not.toHaveBeenCalled()
-        await click('Delete')
+        await click('Move to trash')
         expect(coursesApi.deleteLesson).toHaveBeenCalledWith(12)
     })
 
@@ -374,5 +379,179 @@ describe('CourseOutline', () => {
         expect(confirm).toHaveBeenCalled()
         expect(allowed).toBe(false)
         confirm.mockRestore()
+    })
+
+    describe('bulk actions', () => {
+        const check = (name: string) =>
+            userEvent.click(screen.getByRole('checkbox', { name }))
+        const bar = () => screen.queryByRole('region', { name: 'Selected lessons' })
+
+        it('publishes every lesson of a section and clears the selection', async () => {
+            coursesApi.bulkLessons.mockResolvedValue(course)
+            await renderEditor()
+            expect(bar()).not.toBeInTheDocument()
+            await check('Select all lessons in Basics')
+            expect(screen.getByRole('status')).toHaveTextContent('2 lessons selected')
+            await click('Publish selected')
+
+            expect(coursesApi.bulkLessons).toHaveBeenCalledWith(3, 'publish', [11, 12])
+            await waitFor(() => expect(bar()).not.toBeInTheDocument())
+            expect(await screen.findByText('Lessons published')).toBeInTheDocument()
+            expect(screen.getByRole('heading', { name: 'Outline' })).toHaveFocus()
+        })
+
+        it('keeps a lesson that was ticked while the others were being saved', async () => {
+            const saving = deferred<CourseDetail>()
+            coursesApi.bulkLessons.mockReturnValue(saving.promise)
+            await renderEditor()
+            await check('Select lesson Install')
+            await click('Publish selected')
+            await check('Select lesson Run')
+            await act(async () => saving.resolve(course))
+            await waitFor(() =>
+                expect(
+                    screen.getByRole('checkbox', { name: 'Select lesson Install' }),
+                ).not.toBeChecked(),
+            )
+            expect(
+                screen.getByRole('checkbox', { name: 'Select lesson Run' }),
+            ).toBeChecked()
+        })
+
+        it('does not publish a lesson with unsaved text, but can trash it', async () => {
+            writeDraft(draftKeys.lesson(12), { values: {}, slugUnlocked: false })
+            coursesApi.bulkLessons.mockResolvedValue(course)
+            await renderEditor()
+            await check('Select all lessons in Basics')
+            await click('Publish selected')
+            expect(
+                await screen.findByText(/unsaved text first: “Run”/),
+            ).toBeInTheDocument()
+            await click('Publish lesson Run')
+            expect(coursesApi.bulkLessons).not.toHaveBeenCalled()
+
+            await click('Trash selected')
+            await click('Move to trash')
+            expect(coursesApi.bulkLessons).toHaveBeenCalledWith(3, 'trash', [11, 12])
+        })
+
+        it('drops the older copy of a published lesson', async () => {
+            const client = new QueryClient()
+            client.setQueryData(['lesson', 11], { id: 11 })
+            client.setQueryData(['lesson', 12], { id: 12 })
+            coursesApi.bulkLessons.mockResolvedValue(course)
+            render(
+                <QueryClientProvider client={client}>
+                    <CourseOutline
+                        course={course}
+                        outOfDate={false}
+                        onReload={() => {}}
+                    />
+                </QueryClientProvider>,
+            )
+            await click('Publish lesson Install')
+            await waitFor(() =>
+                expect(client.getQueryData(['lesson', 11])).toBeUndefined(),
+            )
+            expect(client.getQueryData(['lesson', 12])).toBeDefined()
+        })
+
+        it('keeps the selection and names the problem when it fails', async () => {
+            const problem = 'Add some text or a video before publishing: “Run”.'
+            coursesApi.bulkLessons.mockRejectedValue(httpError(400, problem))
+            await renderEditor()
+            await check('Select lesson Run')
+            await click('Publish selected')
+
+            expect(await screen.findByText(problem)).toBeInTheDocument()
+            expect(screen.getByRole('status')).toHaveTextContent('1 lesson selected')
+        })
+
+        it('moves the selected lessons in outline order', async () => {
+            coursesApi.saveOutline.mockResolvedValue(course)
+            await renderEditor()
+            await check('Select lesson Run')
+            await check('Select lesson Install')
+            fireEvent.mouseDown(
+                screen.getByRole('combobox', {
+                    name: 'Move selected lessons to section',
+                }),
+            )
+            fireEvent.click(await screen.findByTitle('Advanced'))
+
+            await waitFor(() =>
+                expect(coursesApi.saveOutline).toHaveBeenCalledWith(3, [
+                    { ...first, lessons: [] },
+                    { ...second, lessons: first.lessons },
+                ]),
+            )
+        })
+
+        it('moves the selected lessons to the trash and restores them in order', async () => {
+            coursesApi.bulkLessons.mockResolvedValue({ ...course, sections: [second] })
+            trashApi.restoreTrash.mockResolvedValue(undefined)
+            await renderEditor()
+            await check('Select all lessons in Basics')
+            await click('Trash selected')
+            expect(coursesApi.bulkLessons).not.toHaveBeenCalled()
+            await click('Move to trash')
+            expect(coursesApi.bulkLessons).toHaveBeenCalledWith(3, 'trash', [11, 12])
+
+            await userEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+            expect(await screen.findByText('Restored')).toBeInTheDocument()
+            expect(trashApi.restoreTrash.mock.calls).toEqual([
+                [
+                    [
+                        { type: 'lesson', id: 11 },
+                        { type: 'lesson', id: 12 },
+                    ],
+                ],
+            ])
+        })
+
+        it('forgets selected lessons that are gone', async () => {
+            coursesApi.deleteLesson.mockResolvedValue(undefined)
+            coursesApi.bulkLessons.mockResolvedValue(course)
+            await renderEditor()
+            await check('Select all lessons in Basics')
+            coursesApi.getCourse.mockResolvedValue({
+                ...course,
+                sections: [{ ...first, lessons: [first.lessons[1]] }, second],
+            })
+            await click('Delete lesson Install')
+            await click('Move to trash')
+            await waitFor(() =>
+                expect(screen.getByRole('status')).toHaveTextContent('1 lesson selected'),
+            )
+            await waitFor(() =>
+                expect(
+                    screen.getByRole('button', { name: 'Publish selected' }),
+                ).toBeEnabled(),
+            )
+            await click('Publish selected')
+            expect(coursesApi.bulkLessons).toHaveBeenCalledWith(3, 'publish', [12])
+        })
+
+        it('publishes or unpublishes one lesson from its row', async () => {
+            const live = { ...first.lessons[0], status: 'published' as const }
+            const changed = {
+                ...course,
+                sections: [{ ...first, lessons: [live, first.lessons[1]] }, second],
+            }
+            coursesApi.bulkLessons.mockResolvedValue(changed)
+            await renderEditor()
+            await click('Publish lesson Install')
+            expect(coursesApi.bulkLessons).toHaveBeenCalledWith(3, 'publish', [11])
+
+            // The course itself is still a draft.
+            expect(await screen.findByText(/This course is a draft/)).toBeInTheDocument()
+            await waitFor(() =>
+                expect(
+                    screen.getByRole('button', { name: 'Unpublish lesson Install' }),
+                ).toBeEnabled(),
+            )
+            await click('Unpublish lesson Install')
+            expect(coursesApi.bulkLessons).toHaveBeenLastCalledWith(3, 'unpublish', [11])
+        })
     })
 })
