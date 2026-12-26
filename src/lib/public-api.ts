@@ -7,7 +7,11 @@ const TIMEOUT_MS = 5000
 
 type FetchResult<T> = { ok: true; data: T } | { ok: false; status: number | null }
 
-const getJson = async <T>(path: string): Promise<FetchResult<T>> => {
+/**
+ * Reads JSON from a public backend endpoint. Never throws: a failure carries the
+ * response status, or null when the backend could not be reached.
+ */
+export const getJson = async <T>(path: string): Promise<FetchResult<T>> => {
     try {
         const res = await fetch(`${env.backendApiUrl}${path}`, {
             headers: { Accept: 'application/json' },

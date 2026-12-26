@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { env } from '@/lib/env'
 
+const linkClass = 'text-neutral-600 hover:text-neutral-900'
+
 /** Top bar of the public site. */
 export const SiteHeader = () => (
     <header className="border-b border-neutral-200">
@@ -8,12 +10,14 @@ export const SiteHeader = () => (
             <Link href="/" className="truncate text-lg font-semibold tracking-tight">
                 {env.siteName}
             </Link>
-            <Link
-                href="/blog"
-                className="shrink-0 text-neutral-600 hover:text-neutral-900"
-            >
-                Blog
-            </Link>
+            <div className="flex shrink-0 gap-4">
+                <Link href="/courses" className={linkClass}>
+                    Courses
+                </Link>
+                <Link href="/blog" className={linkClass}>
+                    Blog
+                </Link>
+            </div>
         </nav>
     </header>
 )

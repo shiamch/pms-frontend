@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest'
+import type { CourseDetail, OutlineLesson } from '@/types/course'
+import { courseHref, flattenLessons, lessonHref, neighbours } from './course-nav'
+
+const lesson = (id: number, slug: string): OutlineLesson => ({
+    id,
+    slug,
+    title: slug,
+    readingMinutes: 1,
+    status: 'published',
+    position: id,
+    hasVideo: false,
+})
+
+const course = {
+    sections: [
+        { id: 1, title: 'A', position: 1, lessons: [lesson(1, 'a'), lesson(2, 'b')] },
+        { id: 2, title: 'B', position: 2, lessons: [lesson(3, 'c')] },
+    ],
+} as CourseDetail
+
+describe('course links', () => {
+    it('encodes each slug once', () => {
+        expect(courseHref('বাংলা')).toBe(`/courses/${encodeURIComponent('বাংলা')}`)
+        expect(lessonHref('কোর্স', 'পাঠ')).toBe(
+            `/courses/${encodeURIComponent('কোর্স')}/${encodeURIComponent('পাঠ')}`,
+        )
+    })
+})
+
+describe('flattenLessons', () => {
+    it('lists lessons in outline order', () => {
+        expect(flattenLessons(course).map(({ slug }) => slug)).toEqual(['a', 'b', 'c'])
+    })
+})
+
+describe('neighbours', () => {
+    const slugs = (current: string) => {
+        const { previous, next } = neighbours(course, current)
+        return [previous?.slug ?? null, next?.slug ?? null]
+    }
+
+    it('crosses section borders', () => {
+        expect(slugs('b')).toEqual(['a', 'c'])
+        expect(slugs('c')).toEqual(['b', null])
+    })
+
+    it('has no previous for the first lesson and no next for the last', () => {
+        expect(slugs('a')).toEqual([null, 'b'])
+        expect(slugs('c')[1]).toBeNull()
+    })
+
+    it('has no neighbours for a lesson outside the outline', () => {
+        expect(slugs('missing')).toEqual([null, null])
+    })
+})
