@@ -83,6 +83,11 @@ const renderEditor = async () => {
 const click = (name: string | RegExp) =>
     userEvent.click(screen.getByRole('button', { name }))
 
+const lessonOrder = () =>
+    screen
+        .getAllByRole('link', { name: /^(Install|Run)$/ })
+        .map((link) => link.textContent)
+
 describe('CourseOutline', () => {
     beforeEach(() => {
         vi.resetAllMocks()
@@ -191,8 +196,7 @@ describe('CourseOutline', () => {
         await click('Move lesson Install down')
 
         expect(await screen.findByText('Database down')).toBeInTheDocument()
-        const links = screen.getAllByRole('link', { name: /^(Install|Run)$/ })
-        expect(links.map((link) => link.textContent)).toEqual(['Install', 'Run'])
+        expect(lessonOrder()).toEqual(['Install', 'Run'])
     })
 
     it('asks before deleting a section', async () => {
@@ -221,19 +225,90 @@ describe('CourseOutline', () => {
         expect(coursesApi.deleteLesson).toHaveBeenCalledWith(12)
     })
 
-    it('keeps unsaved course details when the outline changes, even if the refetch fails', async () => {
-        coursesApi.saveOutline.mockResolvedValue(course)
+    it('shows the order the save returned, without needing a refetch', async () => {
+        const moved = { ...first, lessons: [first.lessons[1], first.lessons[0]] }
+        coursesApi.saveOutline.mockResolvedValue({
+            ...course,
+            sections: [moved, second],
+        })
         await renderEditor()
-        const title = screen.getByLabelText('Title')
-        await userEvent.type(title, ' 2')
         coursesApi.getCourse.mockRejectedValue(httpError(500, 'Database down'))
         await click('Move lesson Install down')
 
-        await waitFor(() => expect(coursesApi.getCourse).toHaveBeenCalledTimes(3), {
-            timeout: 3000,
+        await waitFor(() => expect(lessonOrder()).toEqual(['Run', 'Install']))
+        await waitFor(() =>
+            expect(
+                screen.getByRole('button', { name: 'Move lesson Run down' }),
+            ).toBeEnabled(),
+        )
+        expect(screen.queryByText(/could not be reloaded/)).not.toBeInTheDocument()
+    })
+
+    it('says a saved change could not be reloaded and locks the outline until it is', async () => {
+        const extra = { ...second, id: 4, title: 'Extra' }
+        coursesApi.addSection.mockResolvedValue(extra)
+        await renderEditor()
+        await userEvent.type(screen.getByLabelText('Title'), ' 2')
+        coursesApi.getCourse.mockRejectedValue(httpError(500, 'Database down'))
+        await userEvent.type(screen.getByLabelText('New section title'), 'Extra')
+        await click(/add section/i)
+
+        expect(
+            await screen.findByText(
+                'Saved, but the outline could not be reloaded.',
+                {},
+                { timeout: 3000 },
+            ),
+        ).toBeInTheDocument()
+        for (const name of [
+            'Move lesson Install down',
+            'Move section Basics down',
+            'Delete lesson Run',
+            'Delete section Basics',
+            'Rename section Basics',
+        ]) {
+            expect(screen.getByRole('button', { name })).toBeDisabled()
+        }
+        expect(
+            screen.getByRole('combobox', { name: 'Move lesson Install to section' }),
+        ).toBeDisabled()
+        await userEvent.type(screen.getByLabelText('New section title'), 'Extra')
+        expect(screen.getByRole('button', { name: /add section/i })).toBeDisabled()
+
+        coursesApi.getCourse.mockResolvedValue({
+            ...course,
+            sections: [first, second, extra],
         })
+        await click(/reload outline/i)
+
+        expect(await screen.findByRole('heading', { name: 'Extra' })).toBeInTheDocument()
+        expect(screen.queryByText(/could not be reloaded/)).not.toBeInTheDocument()
+        expect(
+            screen.getByRole('button', { name: 'Move lesson Install down' }),
+        ).toBeEnabled()
         expect(screen.getByLabelText('Title')).toHaveValue('Node basics 2')
         expect(useUnsavedStore.getState().dirty).toBe(true)
+    })
+
+    it('says the outline may be out of date when a failed save cannot reload it', async () => {
+        coursesApi.saveOutline.mockRejectedValue(httpError(409, 'other words'))
+        await renderEditor()
+        coursesApi.getCourse.mockRejectedValue(httpError(500, 'Database down'))
+        await click('Move lesson Install down')
+
+        expect(
+            await screen.findByText(
+                'The outline could not be reloaded and may be out of date.',
+                {},
+                { timeout: 3000 },
+            ),
+        ).toBeInTheDocument()
+        expect(
+            screen.getByText('The outline changed. Reload and try again.'),
+        ).toBeInTheDocument()
+        expect(
+            screen.getByRole('button', { name: 'Move lesson Install down' }),
+        ).toBeDisabled()
     })
 
     it('asks before leaving for a lesson with unsaved details', async () => {

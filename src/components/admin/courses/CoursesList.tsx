@@ -155,6 +155,10 @@ export const CoursesList = () => {
     const total = query.data?.total ?? 0
     const filtered = Boolean(debouncedQ) || status !== 'all'
 
+    // Deleting the last course of the last page leaves the page past the end.
+    const lastPage = Math.ceil(total / PER_PAGE)
+    if (!query.isFetching && total > 0 && page > lastPage) setPage(lastPage)
+
     const renderBody = () => {
         if (query.isError)
             return <Alert type="error" showIcon title={getErrorMessage(query.error)} />

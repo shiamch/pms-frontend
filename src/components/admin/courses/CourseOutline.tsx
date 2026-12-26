@@ -33,11 +33,16 @@ import {
 /** Runs one change to the outline. `onDone` is called only if it succeeds. */
 type Run = (action: () => Promise<unknown>, onDone?: () => void) => void
 
+/** A change on its way. A saved order returns the course; other changes return null. */
+type Change = () => Promise<CourseDetail | null>
+
 interface OutlineControls {
     courseId: number
     sections: OutlineSection[]
     busy: boolean
     run: Run
+    /** Saves a new order of sections and lessons. */
+    reorder: (next: OutlineSection[]) => void
 }
 
 const outlineError = (err: unknown) =>
@@ -110,6 +115,7 @@ const LessonRow = ({
     sections,
     busy,
     run,
+    reorder,
 }: OutlineControls & {
     lesson: OutlineLesson
     index: number
@@ -141,12 +147,7 @@ const LessonRow = ({
                             label: title,
                         }))}
                         onChange={(target) =>
-                            run(() =>
-                                saveOutline(
-                                    courseId,
-                                    moveLessonToSection(sections, lesson.id, target),
-                                ),
-                            )
+                            reorder(moveLessonToSection(sections, lesson.id, target))
                         }
                     />
                 )}
@@ -156,12 +157,7 @@ const LessonRow = ({
                     count={section.lessons.length}
                     busy={busy}
                     onMove={(direction) =>
-                        run(() =>
-                            saveOutline(
-                                courseId,
-                                moveLesson(sections, lesson.id, direction),
-                            ),
-                        )
+                        reorder(moveLesson(sections, lesson.id, direction))
                     }
                 />
                 <DeleteButton
@@ -236,7 +232,7 @@ const SectionCard = ({
     index,
     ...controls
 }: OutlineControls & { section: OutlineSection; index: number }) => {
-    const { courseId, sections, busy, run } = controls
+    const { courseId, sections, busy, run, reorder } = controls
     return (
         <Card size="small">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -248,12 +244,7 @@ const SectionCard = ({
                         count={sections.length}
                         busy={busy}
                         onMove={(direction) =>
-                            run(() =>
-                                saveOutline(
-                                    courseId,
-                                    moveSection(sections, section.id, direction),
-                                ),
-                            )
+                            reorder(moveSection(sections, section.id, direction))
                         }
                     />
                     <DeleteButton
@@ -290,7 +281,11 @@ const SectionCard = ({
     )
 }
 
-const AddSection = ({ courseId, busy, run }: Omit<OutlineControls, 'sections'>) => {
+const AddSection = ({
+    courseId,
+    busy,
+    run,
+}: Pick<OutlineControls, 'courseId' | 'busy' | 'run'>) => {
     const [title, setTitle] = useState('')
 
     const add = () => {
@@ -323,19 +318,49 @@ const AddSection = ({ courseId, busy, run }: Omit<OutlineControls, 'sections'>) 
     )
 }
 
-/** Sections and lessons of a saved course. Every change is saved at once. */
-export const CourseOutline = ({ course }: { course: CourseDetail }) => {
+const StaleAlert = ({ saved, onReload }: { saved: boolean; onReload: () => void }) => (
+    <Alert
+        type="warning"
+        showIcon
+        title={
+            saved
+                ? 'Saved, but the outline could not be reloaded.'
+                : 'The outline could not be reloaded and may be out of date.'
+        }
+        // Reloads here, not the whole page, so unsaved course details stay.
+        action={<Button onClick={onReload}>Reload outline</Button>}
+        className="mb-3"
+    />
+)
+
+/**
+ * Sections and lessons of a saved course. Every change is saved at once.
+ * While `outOfDate`, changes are disabled until `onReload` succeeds.
+ */
+export const CourseOutline = ({
+    course,
+    outOfDate,
+    onReload,
+}: {
+    course: CourseDetail
+    outOfDate: boolean
+    onReload: () => void
+}) => {
     const queryClient = useQueryClient()
     const [error, setError] = useState<string | null>(null)
+    const courseKey = ['course', course.id]
 
     const mutation = useMutation({
-        mutationFn: (action: () => Promise<unknown>) => action(),
+        mutationFn: (change: Change) => change(),
         onMutate: () => setError(null),
         onError: (err) => setError(outlineError(err)),
-        // Success or not, show what the server has. Controls stay disabled until then.
-        onSettled: () =>
+        // A saved order is the server's answer. Otherwise, success or not, ask the
+        // server. Controls stay disabled until then.
+        onSettled: (saved) =>
             Promise.all([
-                queryClient.invalidateQueries({ queryKey: ['course', course.id] }),
+                saved
+                    ? queryClient.setQueryData(courseKey, saved)
+                    : queryClient.invalidateQueries({ queryKey: courseKey }),
                 queryClient.invalidateQueries({ queryKey: ['courses'] }),
             ]),
     })
@@ -343,8 +368,16 @@ export const CourseOutline = ({ course }: { course: CourseDetail }) => {
     const controls: OutlineControls = {
         courseId: course.id,
         sections: course.sections,
-        busy: mutation.isPending,
-        run: (action, onDone) => mutation.mutate(action, { onSuccess: onDone }),
+        busy: mutation.isPending || outOfDate,
+        run: (action, onDone) =>
+            mutation.mutate(
+                async () => {
+                    await action()
+                    return null
+                },
+                { onSuccess: onDone },
+            ),
+        reorder: (next) => mutation.mutate(() => saveOutline(course.id, next)),
     }
 
     return (
@@ -353,6 +386,9 @@ export const CourseOutline = ({ course }: { course: CourseDetail }) => {
                 Outline
             </h2>
             {error && <Alert type="error" showIcon title={error} className="mb-3" />}
+            {outOfDate && !mutation.isPending && (
+                <StaleAlert saved={mutation.isSuccess} onReload={onReload} />
+            )}
             <div className="flex flex-col gap-3">
                 {course.sections.map((section, index) => (
                     <SectionCard

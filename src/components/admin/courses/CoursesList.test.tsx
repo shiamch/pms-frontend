@@ -84,4 +84,33 @@ describe('CoursesList', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
         expect(coursesApi.deleteCourse).toHaveBeenCalledWith(3)
     })
+
+    it('goes to the last page when the only course on a later page is deleted', async () => {
+        const all = Array.from({ length: 11 }, (_, index) => ({
+            ...course,
+            id: index + 1,
+            title: `Course ${index + 1}`,
+        }))
+        coursesApi.listCourses.mockImplementation(
+            async ({ currentPage }: { currentPage: number }) => ({
+                data: all.slice((currentPage - 1) * 10, currentPage * 10),
+                total: all.length,
+                currentPage,
+                perPage: 10,
+            }),
+        )
+        coursesApi.deleteCourse.mockImplementation(async () => {
+            all.pop()
+        })
+        renderList()
+        await screen.findByRole('link', { name: 'Course 1' })
+        await userEvent.click(screen.getByRole('button', { name: 'Next Page' }))
+        await userEvent.click(
+            await screen.findByRole('button', { name: 'Delete Course 11' }),
+        )
+        await userEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+
+        expect(await screen.findByRole('link', { name: 'Course 1' })).toBeInTheDocument()
+        expect(screen.queryByText('No courses yet')).not.toBeInTheDocument()
+    })
 })
