@@ -1,0 +1,13 @@
+shiamchowdhury.com {
+	encode zstd gzip
+	reverse_proxy frontend:5173
+}
+
+www.shiamchowdhury.com {
+	redir https://shiamchowdhury.com{uri} permanent
+}
+
+api.shiamchowdhury.com {
+	encode zstd gzip
+	reverse_proxy backend:5600
+}
