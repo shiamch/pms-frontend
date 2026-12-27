@@ -1,0 +1,73 @@
+name: pms
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging: *logging
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pms
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: pms_prod
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pms -d pms_prod"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging: *logging
+
+  backend:
+    image: ghcr.io/shiamch/pms-backend:${BACKEND_TAG}
+    restart: unless-stopped
+    env_file: .env.prod
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USERNAME: pms
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: pms_prod
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5600/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+    logging: *logging
+
+  frontend:
+    image: ghcr.io/shiamch/pms-frontend:${FRONTEND_TAG}
+    restart: unless-stopped
+    environment:
+      BACKEND_API_URL: http://backend:5600/api/v1
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/robots.txt').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+    logging: *logging
+
+volumes:
+  caddy_data:
+  caddy_config:
+  db_data:
